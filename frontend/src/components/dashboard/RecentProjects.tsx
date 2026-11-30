@@ -3,7 +3,7 @@
 // Deleting cannot be undone, so it needs confirmation.
 // Shown in the same place as other errors when projects cannot be listed or saved at all.
 // Captured once so relative times do not change during render.
-// A new project opens an empty canvas in the chosen mode; a repeat click is ignored.
+// A new project opens an empty canvas in the default mode; a repeat click is ignored.
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { formatRelativeTime } from "../projects/preview";
@@ -11,7 +11,7 @@ import { filterProjects } from "../projects/projectSearch";
 import TopologyPreview from "../projects/TopologyPreview";
 import ArchitectureTile from "../projects/ArchitectureTile";
 import { projectActions, type ActionResult } from "../projects/projectActions";
-import type { Project, ProjectMode } from "../projects/projectStore";
+import type { Project } from "../projects/projectStore";
 import { useProjectList, useProjectStorageIssue } from "../projects/useProjects";
 import { useStartProject } from "../projects/useStartProject";
 import { projectRoute } from "../../lib/routes";
@@ -165,11 +165,11 @@ export default function RecentProjects() {
   const hasProjects = displayedProjects !== null && displayedProjects.length > 0;
   const matchingProjects = hasProjects ? filterProjects(displayedProjects, search) : [];
   const searching = search.trim().length > 0;
-  const createProject = (mode: ProjectMode) => {
+  const createProject = () => {
     if (isOpening) return;
     setOpeningProjects(projects ?? []);
     startOpening(() => {
-      const result = startProject({ mode });
+      const result = startProject();
       if (result) setError(result.ok ? null : result.message);
     });
   };
@@ -225,7 +225,6 @@ export default function RecentProjects() {
     {matchingProjects.length > 0 && (<ul
       className="ax-dashboard-project-grid"
       aria-label="Projects"
-      tabIndex={0}
     >
       {matchingProjects.map((project) => (<ArchitectureTile
         key={project.id}

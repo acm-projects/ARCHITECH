@@ -6797,60 +6797,39 @@ body,
 
 @media (min-width: 1024px) {
   /* Reserved on both sides, so the column stays centered under the header. */
+  /* The page is the only scroller; projects and breakdowns flow in it. Reserved on both sides,
+     so the column stays centered under the header. */
   .ax-dashboard-content {
     overflow-y: auto;
     scrollbar-gutter: stable both-edges;
-  }
-
-  /* Projects shows two rows and scrolls past that, so breakdowns stay in reach. */
-  .ax-dashboard-project-grid:not(.ax-breakdown-catalog) {
-    max-height: calc(2 * 160px + 20px + 22px);
-    margin: -6px -16px -8px -10px;
-    padding: 10px 4px 12px 10px;
-    overflow-x: hidden;
-    overflow-y: auto;
-    scrollbar-gutter: stable;
   }
 }
 
 /* A wide target that draws thin: the scrollbar is 12px and transparent borders leave a 4px pill.
    Setting scrollbar-width turns these rules off in Chrome, so the standard properties are only for
    browsers without them. */
-.ax-dashboard-content::-webkit-scrollbar,
-.ax-dashboard-project-grid::-webkit-scrollbar { width: 12px; }
+.ax-dashboard-content::-webkit-scrollbar { width: 12px; }
+.ax-dashboard-content::-webkit-scrollbar-button { display: none; }
+.ax-dashboard-content::-webkit-scrollbar-track { background: transparent; }
 
-.ax-dashboard-content::-webkit-scrollbar-button,
-.ax-dashboard-project-grid::-webkit-scrollbar-button { display: none; }
-
-.ax-dashboard-content::-webkit-scrollbar-track,
-.ax-dashboard-project-grid::-webkit-scrollbar-track { background: transparent; }
-
-/* The thumb runs the height of the tiles, not the pane's padding. */
-.ax-dashboard-project-grid::-webkit-scrollbar-track { margin-block: 10px 12px; }
-
-.ax-dashboard-content::-webkit-scrollbar-thumb,
-.ax-dashboard-project-grid::-webkit-scrollbar-thumb {
+.ax-dashboard-content::-webkit-scrollbar-thumb {
   min-height: 48px;
   border: 4px solid transparent;
   border-radius: var(--radius-action);
   background: var(--ax-dashboard-scrollbar-rest) padding-box;
 }
 
-.ax-dashboard-content:hover::-webkit-scrollbar-thumb,
-.ax-dashboard-project-grid:hover::-webkit-scrollbar-thumb {
+.ax-dashboard-content:hover::-webkit-scrollbar-thumb {
   background-color: var(--ax-dashboard-scrollbar-hover);
 }
 
 .ax-dashboard-content::-webkit-scrollbar-thumb:hover,
-.ax-dashboard-content::-webkit-scrollbar-thumb:active,
-.ax-dashboard-project-grid::-webkit-scrollbar-thumb:hover,
-.ax-dashboard-project-grid::-webkit-scrollbar-thumb:active {
+.ax-dashboard-content::-webkit-scrollbar-thumb:active {
   background-color: var(--ax-dashboard-scrollbar-active);
 }
 
 @supports not selector(::-webkit-scrollbar) {
-  .ax-dashboard-content,
-  .ax-dashboard-project-grid {
+  .ax-dashboard-content {
     scrollbar-width: thin;
     scrollbar-color: var(--ax-dashboard-scrollbar-rest) transparent;
   }
