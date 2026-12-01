@@ -161,8 +161,9 @@ test("the compose variant that runs the system is used (Kutt: the Postgres file,
   assert.equal(chooseComposeFile(kutt), "docker-compose.postgres.yml", "most services wins; CI files are not the system; ties go to PostgreSQL");
   const design = composeDesign(kutt, [])!;
   const kinds = design.graph.nodes.map((n) => `${n.data.type}${n.data.implementation ? `:${n.data.implementation}` : ""}`).sort();
-  // The code's MySQL and SQLite drivers are alternatives; bull is a Redis-backed job queue; passport is login inside the app.
-  assert.deepEqual(kinds, ["cache:redis", "client", "database:postgresql", "queue:bullmq-queue", "server:nodejs-express"]);
+  // Every database the code has a driver for is placed (MariaDB only has a compose file, so it is not);
+  // bull is a Redis-backed job queue; passport is login inside the app.
+  assert.deepEqual(kinds, ["auth:passport-jwt", "cache:redis", "client", "database:mysql", "database:postgresql", "database:sqlite", "queue:bullmq-queue", "server:nodejs-express"]);
 });
 
 test("a test matrix of databases and several runs of the same app become one of each", () => {

@@ -535,8 +535,9 @@ export function composeDesign(
   const extra: Placed[] = [];
   for (const component of detectStack(files)) {
     if (!DATA_TYPES.has(component.type)) continue;
-    // One relational database: the code's other drivers are alternatives.
-    if (isRelational(component.type, component.implementation) && placed.some((item) => isRelational(item.type, item.implementation))) continue;
+    // Every relational database the code supports is placed, not only the one compose runs.
+    // One another compose file only starts (with no driver in the code) is not.
+    if (isRelational(component.type, component.implementation) && component.evidence.every((line) => / runs the ".*" image$/.test(line))) continue;
     // Only a test or operations tool uses it (a load generator's libraries): not the system's.
     const owners = placed.filter((item) => item.folder !== undefined && item.folder !== "" && component.evidence.some((line) => line.startsWith(`${item.folder}/`)));
     if (owners.length > 0 && owners.every((owner) => owner.kind === "ops")) continue;

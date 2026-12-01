@@ -236,7 +236,9 @@ export function detectStack(files: ReadonlyMap<string, string>): DetectedCompone
     }
   }
 
-  const components = dropAlternatives([...found.values()]);
+  // Every relational database the code has a driver for is placed (Kutt: PostgreSQL, MySQL
+  // and SQLite), so the design shows each option the app supports.
+  const components = [...found.values()];
   const has = (type: ArchitectureNodeType) => components.some((component) => component.type === type);
 
   // A Next.js app with data but no separate backend serves its API from route handlers.

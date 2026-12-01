@@ -262,3 +262,20 @@ test("compose repository imports also remove empty layout columns", async () => 
   for (let i = 1; i < xs.length; i++) assert.ok(xs[i]! - xs[i - 1]! <= COLUMN_WIDTH);
   assert.ok(result.graph.edges.length > 0);
 });
+
+test("Kutt imports every database it has a driver for, its auth and its job queue: 8 nodes, 7 connections", async () => {
+  const { graphql } = fakeGitHub({
+    entries: [{ name: "server", type: "tree" }, { name: "package.json", type: "blob" }, { name: "Dockerfile", type: "blob" }],
+    files: {
+      "package.json": pkg({ express: "4", pg: "8", mysql2: "3", "better-sqlite3": "11", ioredis: "5", bull: "4", passport: "0.7", "passport-jwt": "4" }),
+      "Dockerfile": "FROM node:22-alpine\nCOPY . .\nCMD [\"npm\", \"start\"]\n",
+      "docker-compose.yml":
+        "services:\n  server:\n    build:\n      context: .\n    environment:\n      DB_HOST: postgres\n      REDIS_HOST: redis\n    ports:\n      - 3000:3000\n    depends_on: [postgres, redis]\n  postgres:\n    image: postgres:16\n  redis:\n    image: redis:alpine\n",
+    },
+  });
+  const result = await importRepository(graphql, { owner: "thedevs-network", repo: "kutt" });
+  const types = typesOf(result);
+  for (const expected of ["database:postgresql", "database:mysql", "database:sqlite", "cache:redis", "auth:passport-jwt"]) assert.ok(types.includes(expected), `${expected} in ${types}`);
+  assert.equal(result.graph.nodes.length, 8);
+  assert.equal(result.graph.edges.length, 7);
+});
