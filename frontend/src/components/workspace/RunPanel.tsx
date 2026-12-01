@@ -1,63 +1,46 @@
 "use client"
 
-import { useEffect, useState, type ReactNode } from "react"
+import { type ReactNode } from "react"
 
+import type { SimulationStep } from "../../lib/architecture/evaluation/simulationSteps"
 import type { ResultsView } from "../../lib/architecture/evaluation/resultsView"
 import type { TrafficProfile } from "../../lib/architecture/evaluation/traffic"
 import { RunNotices } from "./RunResults"
-import { progressAt, progressPlan } from "../../lib/architecture/evaluation/runProgress"
-import { PanelGroup, PanelProgressRing } from "./panel/Panel"
 import StressTestPanel from "./StressTestPanel"
 
 type RunPanelProps = {
+  failedIds: ReadonlySet<string>
+  flowSteps: readonly SimulationStep[]
+  flowIndex: number
   view: ResultsView
   traffic: TrafficProfile
   onRateChange: (rate: number) => void
   onRun: () => void
-  // Live estimates, under the run controls. Hidden while a run is going.
+  // Live estimates, under the run controls.
   live?: ReactNode
   // The run in progress: when it started and how long it takes, for its progress ring.
   simulation?: { startedAt: number; durationMs: number } | null
 }
 
-// A run in progress: a ring that fills in bursts and pauses, its own way each run, and is full
-// as the result arrives. Remounted for each run (keyed by its start), so each gets a new plan.
-function SimulationProgress({ startedAt, durationMs }: { startedAt: number; durationMs: number }) {
-  const [plan] = useState(() => progressPlan())
-  const [fraction, setFraction] = useState(0)
-  useEffect(() => {
-    let frame = 0
-    const tick = () => {
-      const time = durationMs > 0 ? (Date.now() - startedAt) / durationMs : 1
-      setFraction(progressAt(plan, time))
-      if (time < 1) frame = window.requestAnimationFrame(tick)
-    }
-    tick()
-    return () => window.cancelAnimationFrame(frame)
-  }, [plan, startedAt, durationMs])
-  return (
-    <PanelGroup title="Simulating">
-      <PanelProgressRing label="Simulation progress" fraction={fraction} />
-    </PanelGroup>
-  )
-}
-
-// The Simulation panel: the traffic to run, the run's progress, then Live estimates. The run's
-// health shows in the panel's header; its numbers are the ones Live estimates show.
 export default function RunPanel(props: RunPanelProps) {
   const { view, traffic } = props
 
   return (
     <div aria-live="polite" data-run-state={view.runButtonState}>
+      <section className="ax-simulation-steps" aria-label="Simulation steps">
+        <h3>Step by step</h3>
+        <p>Illustrative path through the connected design</p>
+        {props.flowSteps.length ? <ol>{props.flowSteps.map((step, index) => <li key={step.nodeId} data-active={index === props.flowIndex || undefined} data-failed={props.failedIds.has(step.nodeId) || undefined}>
+          <span>{index + 1}</span><strong>{step.label}</strong> {props.failedIds.has(step.nodeId) && index <= props.flowIndex ? "is overloaded" : index > props.flowIndex && props.flowIndex >= 0 ? "waiting" : index === 0 ? "starts the request" : "receives the request"}
+        </li>)}</ol> : <p>Run the simulation to see the request path.</p>}
+      </section>
       {/* The header's Run button starts each run; the panel only sets the traffic for it. */}
       <StressTestPanel
         traffic={traffic}
         running={view.isRunning}
         onRateChange={props.onRateChange}
       />
-      {view.isRunning && props.simulation && <SimulationProgress key={props.simulation.startedAt} {...props.simulation} />}
-      {/* The estimates wait while a run is going; kept mounted so they pick up where they were. */}
-      <div hidden={view.isRunning}>{props.live}</div>
+      <div>{props.live}</div>
       <RunNotices view={view} onRun={props.onRun} />
     </div>
   )

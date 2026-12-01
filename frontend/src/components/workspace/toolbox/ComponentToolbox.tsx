@@ -106,6 +106,7 @@ export type ToolboxTool = {
   icon: ReactNode;
   // Short real state on the button, such as an issue count.
   badge?: string;
+  notification?: ReactNode;
   open: boolean;
   disabled?: boolean;
   title?: string;
@@ -169,7 +170,8 @@ export default function ComponentToolbox({
           ))}
           {tools.length > 0 && <li className="ax-rail-separator" aria-hidden="true" />}
           {tools.map((tool) => (
-            <li key={tool.key}>
+            <li key={tool.key} className="ax-tool-item">
+              {tool.notification}
               <button type="button" className="ax-panel-handle" data-tool={tool.key}
                 aria-label={tool.badge ? `${tool.label}, ${tool.badge}` : tool.label}
                 aria-expanded={tool.open} disabled={tool.disabled} title={tool.disabled ? tool.title : tool.label}

@@ -102,12 +102,12 @@ export function waitFor(ms: number, signal?: AbortSignal): Promise<void> {
 // evaluated as the run starts, so later edits never leak into it.
 export function withSimulationDelay(
   evaluate: EvaluateDesign,
-  duration: () => number,
+  duration: (request: EvaluateDesignRequest) => number,
   wait: (ms: number, signal?: AbortSignal) => Promise<void> = waitFor,
 ): EvaluateDesign {
   return async (request, options) => {
     const result = await evaluate(request, options);
-    await wait(duration(), options?.signal);
+    await wait(duration(request), options?.signal);
     return result;
   };
 }

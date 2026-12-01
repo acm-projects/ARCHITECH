@@ -1616,3 +1616,35 @@
   position: absolute; top: -4px; right: -4px; width: 10px; height: 10px;
   border: 2px solid var(--ax-surface); border-radius: 50%; background: #16a34a;
 }
+
+.ax-workspace .react-flow__node.ax-flow-active .ax-node { background: color-mix(in srgb, #169b55 10%, var(--ax-surface)); border-color: #169b55; outline: 2px solid #169b55; outline-offset: 2px; }
+.ax-workspace .react-flow__edge.ax-flow-active .react-flow__edge-path { stroke: #169b55; stroke-width: 3px; }
+.ax-workspace .react-flow__edge.ax-flow-active .ax-edge-arrow { fill: #169b55; stroke: #169b55; }
+.ax-simulation-steps { padding: 12px; border-bottom: 1px solid var(--ax-border, #ddd); }
+.ax-simulation-steps h3 { margin: 0 0 4px; font-size: 13px; }
+.ax-simulation-steps p { margin: 0 0 8px; color: #777; font-size: 11px; }
+.ax-simulation-steps ol { list-style: none; margin: 0; padding: 0; max-height: 180px; overflow-y: auto; }
+.ax-simulation-steps li { padding: 7px; font-size: 12px; line-height: 1.4; }
+.ax-simulation-steps li span { display: inline-block; width: 22px; color: #777; }
+.ax-simulation-steps li[data-active] { background: #e6f5eb; border-radius: 4px; }
+
+.ax-workspace #ax-run-panel:not([data-folded]) > .axp-body { overflow-y: auto; }
+
+.ax-workspace .react-flow__node.ax-flow-failed .ax-node { background: color-mix(in srgb, #d63636 10%, var(--ax-surface)); border-color: #d63636; outline: 2px solid #d63636; outline-offset: 2px; }
+.ax-simulation-steps li[data-active][data-failed] { background: #fce8e8; color: #8c1c1c; }
+
+.ax-workspace .react-flow__edge.ax-flow-failed .react-flow__edge-path { stroke: #d63636; stroke-width: 3px; }
+.ax-workspace .react-flow__edge.ax-flow-failed .ax-edge-arrow { fill: #d63636; stroke: #d63636; }
+
+.ax-workspace .ax-tool-item { position: relative; }
+.ax-workspace .ax-archie-failure-notice { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(100% + 14px); z-index: 30; width: 218px; padding: 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; border: 1px solid var(--ax-line-strong); border-radius: 8px; background: var(--ax-surface); color: var(--ax-ink); box-shadow: 0 4px 16px #0002; font-size: 12px; }
+.ax-workspace .ax-archie-failure-close { position: absolute; right: 8px; top: 5px; color: var(--ax-muted); font-size: 20px; line-height: 1; }
+.ax-workspace .ax-archie-failure-learn { margin-top: 4px; padding: 6px 10px; border: 0; border-radius: 4px; background: #1767e8; color: #fff; font-weight: 600; }
+.ax-workspace .ax-archie-failure-notice button:focus-visible { outline: 2px solid #1767e8; outline-offset: 2px; }
+
+/* Let the failure notice extend above the normally scrollable bottom rail. */
+.ax-workspace [data-side="left"] .ax-panel-rail:has(.ax-archie-failure-notice) { overflow: visible; }
+
+.ax-workspace .ax-archie-failure-notice::after { content: ""; position: absolute; top: 100%; left: 50%; transform: translateX(-50%); width: 10px; height: 10px; background: var(--ax-surface); border-right: 1px solid var(--ax-line-strong); border-bottom: 1px solid var(--ax-line-strong); rotate: 45deg; margin-top: -5px; }
+.ax-workspace .ax-archie-failure-heading { display: flex; align-items: center; gap: 8px; padding-right: 20px; }
+.ax-workspace .ax-archie-failure-icon { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 6px; background: #fce8e8; color: #c52a2a; flex: none; }

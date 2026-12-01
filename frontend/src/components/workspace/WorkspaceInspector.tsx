@@ -1,3 +1,4 @@
+import type { SimulationStep } from "../../lib/architecture/evaluation/simulationSteps";
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { BoxSelect, LoaderCircle, Play } from "lucide-react";
@@ -28,11 +29,14 @@ type WorkspaceInspectorProps = {
   // The design check, shown inside Archie's panel (see ArchitectPanel).
   review?: ReactNode;
   reviewDetail?: boolean;
-  asked?: { key: number; text: string } | null;
+  asked?: { key: number; text: string; failureNodeId?: string } | null;
   runs: Pick<ReturnType<typeof useRunSession>, "traffic" | "view" | "run" | "runAtRate" | "setRequestRate" | "simulation">;
 };
 
-export function SimulationControl({ panelHost, expanded, onToggle, runs, onShowResults, onBeforeRun, live }: {
+export function SimulationControl({ panelHost, expanded, onToggle, runs, onShowResults, onBeforeRun, live, flowSteps, flowIndex, failedIds }: {
+  failedIds: ReadonlySet<string>;
+  flowSteps: readonly SimulationStep[];
+  flowIndex: number;
   // The Run button stays in the header; its panel joins the right panels.
   panelHost: HTMLElement | null;
   expanded: boolean;
@@ -85,6 +89,7 @@ export function SimulationControl({ panelHost, expanded, onToggle, runs, onShowR
     </button>
     {panelHost && createPortal(
       <Panel
+        fill
         id="ax-run-panel"
         icon={<Play size={17} aria-hidden="true" />}
         title="Simulation"
@@ -104,7 +109,7 @@ export function SimulationControl({ panelHost, expanded, onToggle, runs, onShowR
             onShowResults(() => runs.runAtRate(rate));
           }}
           onRun={() => onShowResults(runs.run)}
-          live={live} simulation={runs.simulation} />
+          live={live} simulation={runs.simulation} flowSteps={flowSteps} flowIndex={flowIndex} failedIds={failedIds} />
       </Panel>,
       panelHost,
     )}
