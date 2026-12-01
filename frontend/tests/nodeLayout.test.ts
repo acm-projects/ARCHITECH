@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { ARCHITECTURE_NODE_SIZE, spreadOverlappingNodes } from "../src/lib/architecture/nodeLayout.ts";
+import { ARCHITECTURE_NODE_SIZE, freePosition, spreadOverlappingNodes } from "../src/lib/architecture/nodeLayout.ts";
 import { STARTER_NODES } from "../src/components/projects/starterArchitecture.ts";
 import { COLUMN_WIDTH, ROW_HEIGHT } from "../src/lib/github/buildDesign.ts";
 
@@ -64,4 +64,14 @@ test("breakdowns have no node or edge drawing of their own", () => {
   assert.doesNotMatch(breakdown, /MarkerType|BaseEdge|strokeWidth/);
   assert.match(breakdown, /ArchitectureEdge/);
   assert.match(breakdown, /<ArchitectureNode /);
+});
+
+test("a clicked component takes the spot it was given when nothing is there", () => {
+  assert.deepEqual(freePosition({ x: 100, y: 100 }, [{ position: { x: 400, y: 100 } }]), { x: 100, y: 100 });
+});
+
+test("a clicked component steps right of the components already at its spot", () => {
+  const column = ARCHITECTURE_NODE_SIZE.width + 48;
+  const taken = [{ position: { x: 100, y: 100 } }, { position: { x: 100 + column, y: 110 } }];
+  assert.deepEqual(freePosition({ x: 100, y: 100 }, taken), { x: 100 + 2 * column, y: 100 });
 });

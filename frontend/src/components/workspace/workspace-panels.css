@@ -37,7 +37,6 @@
   .ax-workspace .ax-canvas-panel[data-side="left"] .ax-panel-content:has(.ax-component-menu .ax-search) {
     max-height: min(264px, calc(100dvh - 164px));
   }
-
   /* The scale. */
   .ax-workspace .ax-panel-content .ax-component-menu { zoom: var(--ax-panel-zoom); }
   .ax-workspace .ax-panel-content .ax-component-menu .ax-panel-title,
@@ -160,6 +159,50 @@
 @media (min-width: 768px) and (max-width: 1099px) {
   .ax-workspace .ax-widget-stack { bottom: calc(var(--ax-bar-height, 52px) + var(--ax-panel-margin)); }
 }
+
+/* ---- Component panel ----
+   Settings and every technology, in denser rows than the other panels. While open it sits in
+   the middle of the column's height; auto margins fall back to the top when it is taller than
+   the column, so it never clips. */
+.ax-workspace .ax-widget-stack > .axp[data-tool="component"]:not([data-transient]) { margin-block: auto; }
+.ax-workspace .axp[data-tool="component"] { --axp-inset: 10px; --axp-row: 26px; font-size: 13px; line-height: 18px; }
+.ax-workspace .axp[data-tool="component"] .axp-head { min-height: 38px; gap: 8px; }
+.ax-workspace .axp[data-tool="component"] .axp-head h2 { font-size: 14px; line-height: 20px; }
+.ax-workspace .axp[data-tool="component"] .axp-input { height: 24px; font-size: 13px; }
+.ax-workspace .axp[data-tool="component"] .axp-input-number { flex-basis: 80px; width: 80px; }
+
+/* The technologies: a short box that scrolls, one technology per row, ruled off from each
+   other. The chosen one carries a check and a rule at its edge, not only a fill. */
+.ax-workspace .axp .ax-tech-basis { margin: 0; padding: 0 var(--axp-inset) 6px; font-size: 12px; line-height: 18px; }
+.ax-workspace .axp .ax-tech-scroll {
+  max-height: min(340px, 40dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ax-line-strong) transparent;
+  border-block: 1px solid var(--ax-line);
+}
+.ax-workspace .axp .ax-tech-scroll li + li { border-top: 1px solid var(--ax-line); }
+.ax-workspace .axp .ax-tech-option {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 7px var(--axp-inset);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ax-ink-soft);
+  text-align: left;
+}
+.ax-workspace .axp .ax-tech-option:hover { background: var(--ax-hover-fill); color: var(--ax-ink); }
+.ax-workspace .axp .ax-tech-option[aria-checked="true"] { background: var(--ax-hover-fill); box-shadow: inset 2px 0 var(--ax-ink); color: var(--ax-ink); }
+.ax-workspace .axp .ax-tech-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.ax-workspace .axp .ax-tech-head .ax-item-glyph { flex: none; width: 12px; height: 12px; color: var(--ax-family); }
+.ax-workspace .axp .ax-tech-name { min-width: 0; overflow: hidden; color: var(--ax-ink); font-size: 13px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.ax-workspace .axp .ax-tech-tag { flex: none; padding: 0 4px; border: 1px solid var(--ax-line); border-radius: 3px; color: var(--ax-muted); font-size: 11px; line-height: 16px; }
+.ax-workspace .axp .ax-tech-check { flex: none; margin-left: auto; color: var(--ax-ink); }
+.ax-workspace .axp .ax-tech-meta { display: block; color: var(--ax-muted); font-size: 12px; line-height: 17px; }
+.ax-workspace .axp .ax-tech-sized[data-short] { color: var(--ax-danger); }
 
 /* Archie sits in the bar at the size of the other tools. */
 .ax-workspace .ax-panel-handle[data-tool="archie"] .ax-ai-portrait { width: 24px; height: 24px; }

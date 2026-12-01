@@ -41,3 +41,19 @@ export function spreadOverlappingNodes<N extends Positioned>(nodes: N[]): N[] {
     position: { x: Math.round(node.position.x * spread), y: Math.round(node.position.y * spread) },
   }));
 }
+
+// Where a component placed at `position` (its top-left) can sit without covering another:
+// that spot if it is clear, otherwise the first clear one to its right, one component (and gap)
+// at a time, so components added in a row line up left to right.
+export function freePosition(position: { x: number; y: number }, nodes: readonly Positioned[]): { x: number; y: number } {
+  const step = ARCHITECTURE_NODE_SIZE.width + NODE_GAP.x;
+  const covered = (x: number) => nodes.some((node) =>
+    Math.abs(node.position.x - x) < ARCHITECTURE_NODE_SIZE.width &&
+    Math.abs(node.position.y - position.y) < ARCHITECTURE_NODE_SIZE.height);
+  // Bounded, so a canvas packed solid still gets its component (on top) rather than a hang.
+  for (let column = 0; column < 200; column += 1) {
+    const x = position.x + column * step;
+    if (!covered(x)) return { x, y: position.y };
+  }
+  return position;
+}

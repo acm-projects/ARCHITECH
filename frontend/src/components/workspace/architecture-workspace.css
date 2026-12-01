@@ -562,8 +562,11 @@
   padding: 10px 12px;
   border-bottom: 1px solid var(--ax-line);
 }
-.ax-workspace .ax-component-menu .ax-item { border-radius: 3px; cursor: grab; }
-.ax-workspace .ax-component-menu .ax-item:active { background: var(--ax-canvas); cursor: grabbing; }
+/* Rows are buttons: a click places the component, a drag places it where it is dropped. */
+.ax-workspace .ax-component-menu .ax-item {
+  width: 100%; border: 0; border-radius: 3px; font: inherit; text-align: left; cursor: pointer;
+}
+.ax-workspace .ax-component-menu .ax-item:active { background: var(--ax-canvas); }
 .ax-workspace .ax-panel-content {
   width: 190px;
   font-size: var(--ax-t-sm);
@@ -1199,27 +1202,8 @@
   box-shadow: inset 0 -1px 0 var(--ax-ink);
 }
 
-/* ---- Technology picker (TechnologyPicker.tsx): toolbox list and Configure card ---- */
+/* ---- "From your repo" note in the component menu ---- */
 
-.ax-workspace .ax-tech-toggle {
-  width: 20px;
-  height: 20px;
-  margin-left: auto;
-  color: var(--ax-muted);
-}
-.ax-workspace .ax-tech-toggle svg { transition: transform var(--ax-fast) var(--ax-ease); }
-.ax-workspace .ax-tech-toggle svg[data-open] { transform: rotate(180deg); }
-.ax-workspace .ax-tech-list {
-  display: grid;
-  gap: 2px;
-  margin: 2px 0 6px;
-}
-.ax-workspace .ax-component-menu .ax-tech-list {
-  margin-left: 12px;
-  padding-left: 8px;
-  border-left: 1px solid var(--ax-line);
-}
-.ax-workspace .ax-tech-list ul { display: grid; gap: 2px; }
 .ax-workspace .ax-tech-basis {
   margin-top: 2px;
   padding: 2px 0 4px;
@@ -1227,47 +1211,6 @@
   line-height: 1.4;
   color: var(--ax-subtle);
 }
-.ax-workspace .ax-tech-option {
-  display: grid;
-  gap: 1px;
-  width: 100%;
-  padding: 5px 6px;
-  border: 1px solid transparent;
-  border-radius: var(--ax-radius-xs);
-  background: transparent;
-  text-align: left;
-  color: var(--ax-ink-soft);
-  transition:
-    background-color var(--ax-fast) var(--ax-ease),
-    border-color var(--ax-fast) var(--ax-ease);
-}
-.ax-workspace .ax-tech-option:hover { background: rgba(17, 17, 17, 0.035); color: var(--ax-ink); }
-.ax-workspace .ax-tech-option:focus-visible { outline: 1px solid var(--ax-accent); outline-offset: -1px; }
-.ax-workspace .ax-tech-option[aria-checked="true"] {
-  border-color: var(--ax-line-strong);
-  background: rgba(17, 17, 17, 0.035);
-  color: var(--ax-ink);
-}
-.ax-workspace .ax-tech-drag { cursor: grab; user-select: none; }
-.ax-workspace .ax-tech-drag:active { cursor: grabbing; }
-.ax-workspace .ax-tech-head { display: flex; align-items: center; gap: 6px; }
-.ax-workspace .ax-tech-head .ax-item-glyph { width: 10px; height: 10px; color: var(--ax-family); opacity: 0.75; }
-.ax-workspace .ax-tech-name { font-size: var(--ax-t-xs); font-weight: 500; }
-.ax-workspace .ax-tech-tag {
-  padding: 0 4px;
-  border: 1px solid var(--ax-line);
-  border-radius: var(--ax-radius-dock);
-  font-size: var(--ax-t-micro);
-  color: var(--ax-muted);
-}
-.ax-workspace .ax-tech-meta {
-  display: block;
-  font-size: var(--ax-t-micro);
-  line-height: 1.45;
-  color: var(--ax-muted);
-}
-.ax-workspace .ax-tech-sized { color: var(--ax-ink-soft); }
-.ax-workspace .ax-tech-sized[data-short] { color: var(--ax-danger); }
 
 /* Traffic settings share the Run inspector with its completed results. */
 .ax-workspace .ax-run-trigger { display: inline-flex; align-items: center; gap: 8px; }
@@ -1346,16 +1289,10 @@
 .ax-workspace .ax-component-menu .ax-panel-title { padding: 0; font-size: 12px; }
 .ax-workspace .ax-component-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px 8px; }
 .ax-workspace .ax-component-menu .ax-item { min-height: 36px; padding: 6px 8px; }
-.ax-workspace .ax-component-menu .ax-item:has([aria-expanded="true"]) { background: var(--ax-canvas); box-shadow: inset 0 -1px var(--ax-ink-soft); }
 .ax-workspace .ax-component-menu .ax-section-label { padding: 8px 8px 4px; }
-.ax-workspace .ax-component-menu .ax-tech-list { margin: 4px 0 0; padding: 8px 0 0; border-left: 0; border-top: 1px solid var(--ax-line); }
 .ax-workspace .ax-component-menu .ax-tech-basis { padding-inline: 8px; }
-.ax-workspace .ax-component-menu .ax-tech-list ul { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; }
-.ax-workspace .ax-component-menu .ax-tech-option { padding: 6px 8px; }
-.ax-workspace .ax-component-menu .ax-tech-toggle { width: 24px; height: 24px; }
 @media (max-width: 600px) {
   .ax-workspace .ax-component-options { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; }
-  .ax-workspace .ax-component-menu .ax-tech-list ul { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* Shared panel rhythm: compact rows, clear separators, and readable values. */
@@ -1401,28 +1338,6 @@
 }
 .ax-workspace :is(.ax-panel-content) button:disabled { opacity: .45; cursor: default; }
 
-/* Expanded surfaces: navigation at the edge, one readable content region. */
-.ax-workspace .ax-component-menu .ax-library-group[data-detail] {
-  display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 0 12px;
-}
-.ax-workspace .ax-library-group[data-detail] > .ax-section-label { grid-column: 1 / -1; }
-.ax-workspace .ax-library-group[data-detail] > .ax-component-options { display: flex; flex-direction: column; gap: 2px; }
-.ax-workspace .ax-library-detail { min-width: 0; border-left: 1px solid var(--ax-line); padding: 8px 0 8px 12px; }
-.ax-workspace .ax-library-detail h3 { margin: 0; padding: 0 8px; font-size: 12px; font-weight: 500; }
-.ax-workspace .ax-component-menu .ax-library-detail .ax-tech-list { border: 0; margin: 4px 0 0; padding: 0; }
-.ax-workspace .ax-component-menu .ax-library-detail .ax-tech-list ul { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 8px; }
-.ax-workspace .ax-library-detail .ax-tech-list li { border-top: 1px solid var(--ax-line); }
-.ax-workspace .ax-component-menu .ax-tech-option { padding: 8px; }
-.ax-workspace .ax-component-menu .ax-item:has([aria-expanded="true"]) { box-shadow: inset 2px 0 var(--ax-ink); }
-@media (max-width: 600px) {
-  .ax-workspace .ax-component-menu .ax-library-group[data-detail] { grid-template-columns: 112px minmax(0, 1fr); gap: 8px; }
-  .ax-workspace .ax-library-detail { padding-left: 8px; }
-  .ax-workspace .ax-component-menu .ax-library-detail .ax-tech-list ul { grid-template-columns: minmax(0, 1fr); }
-}
-/* Read-only, so no box, but it sits on the same line as the field beside it and reads like one. */
-.ax-workspace .ax-library-detail .ax-tech-name { font-size: 12px; color: var(--ax-ink); }
-.ax-workspace .ax-library-detail .ax-tech-meta { font-size: 11px; line-height: 1.5; }
-.ax-workspace .ax-library-detail .ax-tech-option { gap: 3px; }
 
 /* Property editing follows the same label/value rhythm as metric readouts. */
 .ax-workspace :is(.ax-component-list, .ax-ai-messages) {
@@ -1436,26 +1351,15 @@
 .ax-workspace .ax-canvas-panel[data-side="left"] .ax-panel-content:has(.ax-component-menu) {
   width: min(500px, calc(100vw - 24px)); max-height: min(280px, calc(100dvh - 150px));
 }
-.ax-workspace .ax-panel-content .ax-component-menu { padding: 6px; }
-.ax-workspace .ax-panel-content .ax-component-menu .ax-component-menu-header {
-  min-height: var(--ax-panel-row); margin: -6px -6px 4px; padding: 4px 6px 4px 12px;
-}
+/* The menu's padding and its tab's margins are the folder's (workspace-panels.css), so the
+   tab stays joined to the list whichever stylesheet loads last. */
 .ax-workspace .ax-panel-content .ax-component-menu .ax-panel-title { font-size: 12px; line-height: 20px; }
 .ax-workspace .ax-panel-content .ax-component-menu .ax-icon-btn { width: 24px; height: 24px; }
 .ax-workspace .ax-panel-content .ax-component-menu .ax-search-input { height: 28px; }
 .ax-workspace .ax-panel-content .ax-component-options { gap: 2px 6px; }
 .ax-workspace .ax-panel-content .ax-component-menu .ax-item { min-height: 30px; padding: 4px 6px 4px 8px; gap: 8px; font-size: 12px; }
-.ax-workspace .ax-panel-content .ax-component-menu .ax-tech-toggle { width: 22px; height: 22px; }
 .ax-workspace .ax-panel-content .ax-component-menu .ax-section-label { padding: 8px 8px 4px; }
-.ax-workspace .ax-panel-content .ax-component-menu .ax-library-group[data-detail] { grid-template-columns: 176px minmax(0, 1fr); gap: 0 10px; }
-.ax-workspace .ax-panel-content .ax-library-detail { padding: 4px 0 4px 10px; }
-.ax-workspace .ax-panel-content .ax-library-detail h3 { padding: 0 8px; line-height: 24px; }
-.ax-workspace .ax-panel-content .ax-component-menu .ax-tech-list { margin: 0; padding: 4px 0 0; }
 .ax-workspace .ax-panel-content .ax-component-menu .ax-tech-basis { margin: 0; padding: 0 8px 4px; }
-.ax-workspace .ax-panel-content .ax-component-menu .ax-tech-option { gap: 2px; padding: 6px 8px; }
-@media (max-width: 600px) {
-  .ax-workspace .ax-panel-content .ax-component-menu .ax-library-group[data-detail] { grid-template-columns: 112px minmax(0, 1fr); }
-}
 
 /* Canvas tools after the categories: a hairline separates them from the library. */
 .ax-workspace [data-side="left"] .ax-panel-rail .ax-rail-separator {
@@ -1495,7 +1399,6 @@
 }
 
 /* Component categories open on hover, with a safe gap into the flyout. */
-.ax-workspace .ax-canvas-panel[data-side="left"] .ax-panel-content:has(.ax-component-menu) { border-radius:20px; }
 .ax-workspace .ax-panel-content .ax-component-menu .ax-panel-title { font-size:13px; line-height:20px; font-weight:600; }
 
 /* The header runs the design model; Run as app remains a separate project action. */
