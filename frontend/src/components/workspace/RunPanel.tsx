@@ -5,6 +5,7 @@ import { type ReactNode } from "react"
 import type { SimulationStep } from "../../lib/architecture/evaluation/simulationSteps"
 import type { ResultsView } from "../../lib/architecture/evaluation/resultsView"
 import type { TrafficProfile } from "../../lib/architecture/evaluation/traffic"
+import { PanelGroup } from "./panel/Panel"
 import { RunNotices } from "./RunResults"
 import StressTestPanel from "./StressTestPanel"
 
@@ -27,13 +28,13 @@ export default function RunPanel(props: RunPanelProps) {
 
   return (
     <div aria-live="polite" data-run-state={view.runButtonState}>
-      <section className="ax-simulation-steps" aria-label="Simulation steps">
+      <PanelGroup><section className="ax-simulation-steps" aria-label="Simulation steps">
         <h3>Step by step</h3>
         <p>Illustrative path through the connected design</p>
         {props.flowSteps.length ? <ol>{props.flowSteps.map((step, index) => <li key={step.nodeId} data-active={index === props.flowIndex || undefined} data-failed={props.failedIds.has(step.nodeId) || undefined}>
           <span>{index + 1}</span><strong>{step.label}</strong> {props.failedIds.has(step.nodeId) && index <= props.flowIndex ? "is overloaded" : index > props.flowIndex && props.flowIndex >= 0 ? "waiting" : index === 0 ? "starts the request" : "receives the request"}
         </li>)}</ol> : <p>Run the simulation to see the request path.</p>}
-      </section>
+      </section></PanelGroup>
       {/* The header's Run button starts each run; the panel only sets the traffic for it. */}
       <StressTestPanel
         traffic={traffic}

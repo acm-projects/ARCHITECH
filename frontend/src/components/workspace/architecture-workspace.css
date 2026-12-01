@@ -1498,7 +1498,7 @@
 .ax-workspace .ax-canvas-panel[data-side="left"] .ax-panel-content:has(.ax-component-menu) { border-radius:20px; }
 .ax-workspace .ax-panel-content .ax-component-menu .ax-panel-title { font-size:13px; line-height:20px; font-weight:600; }
 
-/* The header runs the design model; Run as app remains a separate project action. */
+/* Run offers simulation and the runnable app from the same control. */
 .ax-workspace .ax-header .ax-run-button {
   display:inline-flex; align-items:center; justify-content:center; gap:8px;
   min-height:36px; padding:8px 18px; border:1px solid #155dfc; border-radius:var(--ax-radius-dock);
@@ -1507,6 +1507,20 @@
 .ax-workspace .ax-header .ax-run-button:hover:not(:disabled) { background:#1447e6; border-color:#1447e6; }
 .ax-workspace .ax-header .ax-run-button:active:not(:disabled) { background:#193cb8; }
 .ax-workspace .ax-header .ax-run-button:disabled { opacity:.6; cursor:wait; }
+.ax-workspace .ax-header .ax-run-button { anchor-name: --ax-run-menu-trigger; }
+.ax-workspace .ax-run-menu {
+  position-anchor: --ax-run-menu-trigger;
+  top: var(--ax-header-clearance);
+  right: 12px;
+  border-radius: 3px;
+}
+.ax-workspace .ax-run-menu button:disabled { opacity: .5; cursor: wait; }
+@supports (position-anchor: --ax-run-menu-trigger) {
+  .ax-workspace .ax-run-menu {
+    top: calc(anchor(bottom) + 8px);
+    right: max(12px, anchor(right));
+  }
+}
 /* React Flow's viewport already begins below the header, so no second header offset. */
 .ax-workspace .ax-workspace-canvas .ax-diagram-viewport .react-flow__controls,
 .ax-workspace.ax-breakdown .ax-breakdown-canvas .react-flow__controls {
@@ -1648,3 +1662,5 @@
 .ax-workspace .ax-archie-failure-notice::after { content: ""; position: absolute; top: 100%; left: 50%; transform: translateX(-50%); width: 10px; height: 10px; background: var(--ax-surface); border-right: 1px solid var(--ax-line-strong); border-bottom: 1px solid var(--ax-line-strong); rotate: 45deg; margin-top: -5px; }
 .ax-workspace .ax-archie-failure-heading { display: flex; align-items: center; gap: 8px; padding-right: 20px; }
 .ax-workspace .ax-archie-failure-icon { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 6px; background: #fce8e8; color: #c52a2a; flex: none; }
+
+.ax-workspace .ax-run-options { align-self: stretch; display: inline-flex; align-items: center; justify-content: center; padding: 0 7px; border: 1px solid var(--ax-line-strong); border-radius: 6px; background: var(--ax-surface); color: var(--ax-ink); }

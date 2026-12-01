@@ -52,7 +52,7 @@ import { useWorkspaceInspector } from "./useWorkspaceInspector";
 import WorkspaceInspector, { SimulationControl } from "./WorkspaceInspector";
 import { ArchitectToggle } from "./ai/ArchitectPanel";
 import { ArchiePortrait } from "./ai/ArchiePanel";
-import { ExportButton, RunnableAppButton } from "./ExportButton";
+import { ExportButton, DownloadAppButton, RunnableAppButton } from "./ExportButton";
 import HistoryPanel, { HistoryToggle } from "./history/HistoryPanel";
 import { useChallengeMode } from "./useChallengeMode";
 import { useGraphClipboard } from "./useGraphClipboard";
@@ -722,6 +722,9 @@ function Workspace({ project, breakdown }: { project: WorkspaceProject; breakdow
               submitted={challenge.cardResult !== null}
             />
           ) : canRunDesign && <SimulationControl
+            projectId={savedProjectId}
+            onBeforeOpen={saveNow}
+
             panelHost={simulationHost}
             runs={activeRuns}
             flowSteps={flowSteps} flowIndex={flowIndex} failedIds={failedIds}
@@ -746,6 +749,7 @@ function Workspace({ project, breakdown }: { project: WorkspaceProject; breakdow
                 <p className="ax-project-menu-label" aria-hidden="true">Run and export</p>
                 {savedProjectId && <RunnableAppButton projectId={savedProjectId} onDone={closeMenu} onBeforeOpen={saveNow} />}
                 <ExportButton title={title} onDone={closeMenu} />
+                {savedProjectId && <DownloadAppButton projectId={savedProjectId} onDone={closeMenu} />}
               </div>
               {savedProjectId && (
                 <div className="ax-project-menu-group" role="group" aria-label="Project">
@@ -757,6 +761,7 @@ function Workspace({ project, breakdown }: { project: WorkspaceProject; breakdow
                   </button>
                 </div>
               )}
+
             </div>
           )}
         />
