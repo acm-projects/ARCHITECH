@@ -206,7 +206,7 @@ export default function ArchitectureNode({
       </NodeToolbar>}
       {!readOnly && <NodeToolbar isVisible={selected && !inspector && panel !== "none"} position={Position.Bottom} offset={10}>
         {panel === "ai" && <ExplainCard type={data.type} nodeId={id} />}
-        {configuredNode && <div className="axp axp-popover nodrag nopan nowheel"><ComponentInspector node={configuredNode} showReview={false} /></div>}
+        {configuredNode && <div className="axp axp-popover nodrag nopan nowheel"><ComponentInspector node={configuredNode} /></div>}
       </NodeToolbar>}
     </div>
   );

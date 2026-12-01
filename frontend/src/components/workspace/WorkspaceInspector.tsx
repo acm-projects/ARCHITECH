@@ -117,7 +117,7 @@ export default function WorkspaceInspector({
   guidance,
   review, reviewDetail, asked,
 }: Omit<WorkspaceInspectorProps, "runs">) {
-  const { archieOpen, archieRequest, configureRequest, historyOpen, configuring, inspectComponent, closeConfiguration, askArchie, closeArchie, closeHistory } = controller;
+  const { archieOpen, archieRequest, configureRequest, historyOpen, configuring, inspectComponent, closeConfiguration, closeArchie, closeHistory } = controller;
   const selectionCollapse = usePanelCollapse();
   const selected = nodes.filter((node) => node.selected);
   const component = selected.length === 1 ? selected[0] : null;
@@ -143,7 +143,7 @@ export default function WorkspaceInspector({
           closeLabel="Clear component selection"
           onClose={onClearSelection}
         >
-          <ComponentInspector node={component} onAskArchie={askArchie} />
+          <ComponentInspector node={component} />
         </Panel>
       )}
       {selected.length > 1 && (

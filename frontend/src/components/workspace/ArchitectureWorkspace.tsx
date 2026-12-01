@@ -25,7 +25,7 @@ import {
   removeSelected,
 } from "../../lib/architecture/nodeOperations";
 import { applyReset, planReset } from "../../lib/architecture/reset";
-import { ARCHITECTURE_NODE_SIZE, spreadOverlappingNodes } from "../../lib/architecture/nodeLayout";
+import { ARCHITECTURE_NODE_SIZE, freePosition, spreadOverlappingNodes } from "../../lib/architecture/nodeLayout";
 import { snapNode, type SnapGuide } from "../../lib/architecture/nodeSnap";
 import { clearSelection, getSelection } from "../../lib/architecture/selection";
 import ChallengeCard from "../challenge/ChallengeCard";
@@ -41,6 +41,7 @@ import type { Project, ProjectMode } from "../projects/projectStore";
 import ComponentToolbox from "./toolbox/ComponentToolbox";
 import {
   hasComponentDragData,
+  componentNodeData,
   readComponentDragData,
 } from "./componentCatalog";
 import { ArchieContext, ArchieEnabledContext } from "./ArchieContext";
@@ -639,6 +640,21 @@ function Workspace({ project, breakdown }: { project: WorkspaceProject; breakdow
     [screenToFlowPosition, addNode],
   );
 
+  // A component clicked in the toolbox lands in the middle of the visible canvas, or to the
+  // right of the components already there, so clicked components line up left to right.
+  const diagramViewport = useRef<HTMLDivElement>(null);
+  const addClickedComponent = useCallback(
+    (component: ArchitectureNodeData) => {
+      const box = diagramViewport.current?.getBoundingClientRect();
+      if (!box) return;
+      const center = screenToFlowPosition({ x: box.left + box.width / 2, y: box.top + box.height / 2 });
+      const { width, height } = ARCHITECTURE_NODE_SIZE;
+      const spot = freePosition({ x: center.x - width / 2, y: center.y - height / 2 }, getNodes());
+      addNode(componentNodeData(component), { x: spot.x + width / 2, y: spot.y + height / 2 });
+    },
+    [screenToFlowPosition, getNodes, addNode],
+  );
+
   // Archie is intentionally unavailable while Learn is still teaching the answer.
   // In Learn it unlocks after the tutorial; in Challenge it unlocks after submission.
   const archie =
@@ -725,7 +741,7 @@ function Workspace({ project, breakdown }: { project: WorkspaceProject; breakdow
 
         <div className="relative flex min-h-0 flex-1 flex-row bg-(--ax-canvas)">
           {/* Components are dragged from here onto the shared project canvas. */}
-          <ComponentToolbox customTechnologies={project.customTechnologies}
+          <ComponentToolbox customTechnologies={project.customTechnologies} onAdd={addClickedComponent}
             tools={[
               ...(showInspector ? [{
                 key: "archie",
@@ -740,7 +756,7 @@ function Workspace({ project, breakdown }: { project: WorkspaceProject; breakdow
           <main className="ax-workspace-canvas relative min-h-0 min-w-0 flex-1 bg-(--ax-canvas)" data-inspector={showInspector}>
             {/* React Flow is only responsible for displaying/interacting with the graph.
                 The actual project rules live in the helpers/hooks above. */}
-            <div className="ax-diagram-viewport">
+            <div className="ax-diagram-viewport" ref={diagramViewport}>
               <FailureContext.Provider value={failure.context}>
               <InspectorContext.Provider value={showInspector ? { ...inspector.nodeActions, activePanel: activeNodePanel } : null}>
                 <ReactFlow

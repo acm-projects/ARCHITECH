@@ -209,13 +209,10 @@ export const COMPONENT_DRAG_MIME = "application/x-architech-component";
 
 const MAX_LABEL_LENGTH = 60;
 
-export function writeComponentDragData(
-  dataTransfer: DataTransfer,
-  component: ArchitectureNodeData,
-) {
-  // Only the node data travels with the drag, not the palette metadata. A technology
-  // dragged from the toolbox's technology list travels too, so the node lands already set.
-  const payload: ArchitectureNodeData = {
+// The node data a toolbox entry places, whether it is dragged or clicked: only the node data,
+// not the palette metadata. A technology travels too, so the node lands already set.
+export function componentNodeData(component: ArchitectureNodeData): ArchitectureNodeData {
+  return {
     type: component.type,
     label: component.label,
     ...(component.implementation ? { implementation: component.implementation } : {}),
@@ -224,7 +221,13 @@ export function writeComponentDragData(
       ? { properties: { technology: component.properties.technology } }
       : {}),
   };
-  dataTransfer.setData(COMPONENT_DRAG_MIME, JSON.stringify(payload));
+}
+
+export function writeComponentDragData(
+  dataTransfer: DataTransfer,
+  component: ArchitectureNodeData,
+) {
+  dataTransfer.setData(COMPONENT_DRAG_MIME, JSON.stringify(componentNodeData(component)));
   dataTransfer.effectAllowed = "copy";
 }
 
