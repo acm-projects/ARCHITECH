@@ -1,10 +1,11 @@
 "use client";
 
-import { FolderGit2, Workflow, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 
 import { projectRoute } from "../../lib/routes";
+import { ArchieIcon } from "../auth/OnboardingArchie";
 import type { Project } from "../projects/projectStore";
 import GitRepositoryPicker from "./GitRepositoryPicker";
 
@@ -91,11 +92,11 @@ export default function NewProjectDialog({
       {step === "start" && (
         <div className="ax-new-project-options" aria-busy={busy}>
           <button type="button" onClick={onStart} disabled={busy}>
-            <span className="ax-new-project-icon"><Workflow size={18} aria-hidden="true" /></span>
+            <span className="ax-new-project-icon" data-art="archie"><ArchieIcon src="/onboarding/scratch.svg" size={34} /></span>
             Start new space
           </button>
           <button type="button" onClick={() => setStep("git")} disabled={busy}>
-            <span className="ax-new-project-icon"><FolderGit2 size={18} aria-hidden="true" /></span>
+            <span className="ax-new-project-icon" data-art="archie"><ArchieIcon src="/onboarding/github.svg" size={34} /></span>
             Connect with Git
           </button>
         </div>

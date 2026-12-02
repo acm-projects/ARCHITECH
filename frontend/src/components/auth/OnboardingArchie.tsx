@@ -36,6 +36,20 @@ export function OnboardingArchie({ src }: { src: string }) {
   );
 }
 
+/* The same Archies as a small icon (the new project dialog): pupils looking straight ahead. */
+export function ArchieIcon({ src, size }: { src: string; size: number }) {
+  return (
+    <span className="archie-icon" aria-hidden="true" style={{ width: size, height: size }}>
+      <Image src={src} alt="" fill sizes={`${size}px`} />
+      <svg viewBox="125 100 1000 1020">
+        {EYES.map(({ x, y }) => (
+          <ellipse key={x} cx={x} cy={y} rx="37" ry="40" fill="#000" />
+        ))}
+      </svg>
+    </span>
+  );
+}
+
 /* container is the ref to the three experience cards.
    Only track while that step is open.
 */
