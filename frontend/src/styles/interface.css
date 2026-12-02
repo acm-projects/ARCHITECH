@@ -6711,7 +6711,7 @@ body,
 /* Each breakdown wears its brand; hovering lifts the logo away to show the system behind it. */
 .ax-breakdown-topology,
 .ax-breakdown-brand { position: absolute; inset: 0; }
-.ax-breakdown-topology { padding: 10px; }
+.ax-breakdown-topology { padding: 6px 8px; }
 
 .ax-breakdown-brand {
   display: grid;
@@ -6747,12 +6747,12 @@ body,
 .ax-breakdown-topology .ax-topology-node:nth-of-type(3n + 2) { transition-delay: 120ms; }
 .ax-breakdown-topology .ax-topology-node:nth-of-type(3n) { transition-delay: 180ms; }
 
-@media (hover: hover) {
-  .ax-breakdown-catalog > .ax-dashboard-project-card:hover .ax-breakdown-brand { opacity: 0; }
-  .ax-breakdown-catalog > .ax-dashboard-project-card:hover .ax-breakdown-catalog-logo { transform: scale(1.14); }
-  .ax-breakdown-catalog > .ax-dashboard-project-card:hover .ax-topology-link { opacity: 1; }
-  .ax-breakdown-catalog > .ax-dashboard-project-card:hover .ax-topology-node { opacity: 1; transform: none; }
-}
+/* Any pointer that hovers reveals the canvas, including touchscreen laptops whose primary
+   pointer reports no hover; a tap on a touch screen opens the breakdown either way. */
+.ax-breakdown-catalog > .ax-dashboard-project-card:hover .ax-breakdown-brand { opacity: 0; }
+.ax-breakdown-catalog > .ax-dashboard-project-card:hover .ax-breakdown-catalog-logo { transform: scale(1.14); }
+.ax-breakdown-catalog > .ax-dashboard-project-card:hover .ax-topology-link { opacity: 1; }
+.ax-breakdown-catalog > .ax-dashboard-project-card:hover .ax-topology-node { opacity: 1; transform: none; }
 
 /* Both lines share one grid cell, so swapping them never moves the tile's name. */
 .ax-project-tile-info { display: inline-grid; justify-items: end; }
@@ -6782,7 +6782,7 @@ body,
   .ax-dashboard-projects .ax-dashboard-project-card:hover .ax-topology-node:nth-of-type(3n) { animation-delay: 160ms; }
 }
 
-/* Keyboard users get the same reveal; touch devices keep the logo. */
+/* Keyboard users get the same reveal. */
 .ax-breakdown-catalog > .ax-dashboard-project-card:focus-within .ax-breakdown-brand { opacity: 0; }
 .ax-breakdown-catalog > .ax-dashboard-project-card:focus-within .ax-topology-link { opacity: 1; }
 .ax-breakdown-catalog > .ax-dashboard-project-card:focus-within .ax-topology-node { opacity: 1; transform: none; }

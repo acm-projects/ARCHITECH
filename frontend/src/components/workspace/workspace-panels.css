@@ -312,3 +312,40 @@
   .ax-workspace .ax-header-menu-trigger > svg:last-child { display: none; }
   .ax-workspace .ax-widget-stack { bottom: 64px; }
 }
+
+/* ---- Component folders: roomy ----
+   The flyouts are where components are picked, often several in a row, so they read at an easy
+   size: larger names and glyphs, taller rows, more air between columns, and a More library deep
+   enough to show a few families at once. Last in the cascade, so it settles the sizes set above. */
+@media (min-width: 768px) {
+  .ax-workspace .ax-canvas-panel[data-side="left"] .ax-panel-content:has(.ax-component-menu) {
+    width: min(700px, calc(100vw - 2 * var(--ax-panel-margin)));
+    max-height: min(520px, calc(100dvh - 164px));
+    bottom: calc(100% + 12px);
+  }
+  .ax-workspace .ax-canvas-panel[data-side="left"] .ax-panel-content:has(.ax-component-menu .ax-search) {
+    max-height: min(440px, calc(100dvh - 164px));
+  }
+  .ax-workspace .ax-panel-content .ax-component-menu .ax-component-menu-header {
+    min-height: 40px;
+    padding: 0 6px 0 16px;
+    gap: 8px;
+  }
+  .ax-workspace .ax-panel-content .ax-component-menu .ax-panel-title { font-size: 14px; line-height: 22px; }
+  .ax-workspace .ax-panel-content .ax-component-menu .ax-icon-btn { width: 28px; height: 28px; }
+  .ax-workspace .ax-panel-content .ax-component-menu .ax-search { width: 220px; }
+  .ax-workspace .ax-panel-content .ax-component-menu .ax-search-input { height: 38px; font-size: 14px; }
+  .ax-workspace .ax-panel-content .ax-component-menu .ax-component-list { padding: 12px; }
+  .ax-workspace .ax-panel-content .ax-component-options { gap: 4px 12px; }
+  .ax-workspace .ax-panel-content .ax-component-menu .ax-item {
+    min-height: 46px;
+    padding: 8px 12px;
+    gap: 12px;
+    border-radius: 8px;
+    font-size: 14px;
+  }
+  .ax-workspace .ax-panel-content .ax-component-menu .ax-item .ax-item-glyph { width: 20px; height: 20px; }
+  .ax-workspace .ax-panel-content .ax-component-menu .ax-section-label { padding: 14px 12px 6px; font-size: 12px; }
+  .ax-workspace .ax-panel-content .ax-component-menu .ax-library-group:first-child .ax-section-label { padding-top: 2px; }
+  .ax-workspace .ax-panel-content .ax-component-menu .ax-tech-basis { padding: 0 12px 8px; font-size: 13px; }
+}
