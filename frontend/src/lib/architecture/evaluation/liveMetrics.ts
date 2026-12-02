@@ -75,18 +75,19 @@ export function createEvaluationCache(maxEntries = 64, evaluate: typeof evaluate
   const entries = new Map<string, LiveResult>();
   let evaluations = 0;
   return {
-    get(graph: unknown, traffic: unknown): LiveResult {
+    get(graph: unknown, traffic: unknown, variant = ""): LiveResult {
       const fingerprint = fingerprintEvaluationInput({ graph, traffic });
-      const hit = entries.get(fingerprint);
+      const key = variant ? `${fingerprint}:${variant}` : fingerprint;
+      const hit = entries.get(key);
       if (hit) {
-        entries.delete(fingerprint);
-        entries.set(fingerprint, hit);
+        entries.delete(key);
+        entries.set(key, hit);
         return hit;
       }
       evaluations += 1;
       const evaluation = evaluate({ graph: graph as never, traffic });
       const result = { fingerprint, evaluation, summary: summarize(evaluation) };
-      entries.set(fingerprint, result);
+      entries.set(key, result);
       if (entries.size > maxEntries) entries.delete(entries.keys().next().value as string);
       return result;
     },

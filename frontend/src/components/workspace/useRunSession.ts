@@ -14,7 +14,8 @@ import { evaluateDesign } from "../../lib/architecture/evaluation/evaluationServ
 import { fingerprintEvaluationInput } from "../../lib/architecture/evaluation/fingerprint";
 import { buildResultsView } from "../../lib/architecture/evaluation/resultsView";
 import { createRunSession } from "../../lib/architecture/evaluation/runSession";
-import { stressRecoveryPath } from "../../lib/architecture/evaluation/stressRecovery";
+import { stressDemoIngress, stressRecoveryPlan, type StressFailover } from "../../lib/architecture/evaluation/stressRecovery";
+import { usableGraph } from "../../lib/architecture/evaluation/input";
 import {
   DEFAULT_TRAFFIC,
   sanitizeTraffic,
@@ -57,6 +58,8 @@ export function useRunSession({
     startedAt: number;
     durationMs: number;
     recovery: boolean;
+    cumulative: boolean;
+    failover?: StressFailover;
     fingerprint: string;
   } | null>(null);
   const [session] = useState(() => createRunSession((request, options) =>
@@ -199,11 +202,17 @@ export function useRunSession({
       traffic: runTraffic,
     });
     if (pending) {
+      const graph = { nodes, edges };
+      const plan = stressRecovery ? stressRecoveryPlan(usableGraph(graph), runTraffic.requestsPerSecond) : undefined;
+      const failover = plan?.failover;
+      const recovery = failover !== undefined;
       setSimulation({
         startedAt: Date.now(),
-        durationMs: flowDuration(simulationSteps(nodes, edges).length),
-        recovery: stressRecovery && stressRecoveryPath({ nodes, edges }, runTraffic.requestsPerSecond).size > 0,
-        fingerprint: fingerprintEvaluationInput({ graph: { nodes, edges }, traffic: runTraffic }),
+        durationMs: flowDuration(simulationSteps(nodes, edges, failover?.offlineServerId).length),
+        recovery,
+        failover,
+        cumulative: recovery || (stressRecovery && stressDemoIngress(graph, runTraffic.requestsPerSecond).unbalancedServers.size > 0),
+        fingerprint: fingerprintEvaluationInput({ graph, traffic: runTraffic }),
       });
     }
   }, [enabled, session, scopeKey, nodes, edges, stressRecovery]);

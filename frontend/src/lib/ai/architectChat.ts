@@ -153,6 +153,7 @@ export function prepareSuggestion(
   before: MetricsSnapshot,
   id: string,
   focus?: string[],
+  evaluationOptions?: Parameters<typeof evaluateArchitecture>[1],
 ): { ok: true; event: SuggestionEvent } | { ok: false; error: string } {
   const parsed = parseSuggestion(raw);
   if (!parsed.ok) return parsed;
@@ -165,7 +166,7 @@ export function prepareSuggestion(
   const after = { schemaVersion: graph.schemaVersion, nodes: applied.nodes, edges: applied.edges };
   const valid = validateGraph(JSON.parse(JSON.stringify(after)));
   if (!valid.ok) return { ok: false, error: valid.error };
-  const evaluation = evaluateArchitecture({ graph: valid.value as never, traffic });
+  const evaluation = evaluateArchitecture({ graph: valid.value as never, traffic }, evaluationOptions);
   return {
     ok: true,
     event: { type: "suggestion", id, title: parsed.value.title, reason: parsed.value.reason, changes: parsed.value.changes, preview: { before, after: snapshot(evaluation) } },

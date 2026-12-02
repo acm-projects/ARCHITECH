@@ -1633,6 +1633,24 @@
 
 .ax-workspace .react-flow__node.ax-flow-active .ax-node { background: color-mix(in srgb, #169b55 10%, var(--ax-surface)); border-color: #169b55; outline: 2px solid #169b55; outline-offset: 2px; }
 .ax-workspace .react-flow__node.ax-flow-active .ax-node-icon { --ax-family: #169b55; }
+.ax-workspace .react-flow__node.ax-flow-offline .ax-node {
+  background: var(--ax-canvas);
+  border-color: var(--ax-muted);
+  outline: 2px dashed var(--ax-muted);
+  outline-offset: 2px;
+}
+.ax-workspace .react-flow__node.ax-flow-offline .ax-node-icon { --ax-family: var(--ax-muted); }
+.ax-workspace .react-flow__node.ax-flow-offline .ax-node-text { opacity: 0.65; }
+.ax-workspace .react-flow__node.ax-flow-offline .ax-node::after {
+  content: "Offline";
+  position: absolute;
+  right: 8px;
+  top: -10px;
+  padding: 0 5px;
+  background: var(--ax-surface);
+  color: var(--ax-muted);
+  font-size: 10px;
+}
 .ax-workspace .react-flow__edge.ax-flow-active .react-flow__edge-path { stroke: #169b55; stroke-width: 3px; }
 .ax-workspace .react-flow__edge.ax-flow-active .ax-edge-arrow { fill: #169b55; stroke: #169b55; }
 .ax-simulation-steps { padding: 12px; border-bottom: 1px solid var(--ax-border, #ddd); }
