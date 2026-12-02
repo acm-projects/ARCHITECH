@@ -8,6 +8,8 @@ import {
   type LiveResult,
 } from "../../lib/architecture/evaluation/liveMetrics";
 import { evaluateArchitecture } from "../../lib/architecture/evaluation/evaluate";
+import { usableGraph } from "../../lib/architecture/evaluation/input";
+import { stressRecoveryPlan } from "../../lib/architecture/evaluation/stressRecovery";
 import type { TrafficProfile } from "../../lib/architecture/evaluation/traffic";
 
 // Re-evaluates the design shortly after it stops changing (debounced), using the shared
@@ -38,7 +40,11 @@ export function useLiveMetrics({
     if (!enabled) return;
     const timer = setTimeout(() => {
       const cache = stressRecovery ? stressRecoveryCache : sharedEvaluationCache;
-      const next = cache.get({ nodes, edges }, traffic);
+      const graph = { nodes, edges };
+      const offlineServerId = stressRecovery
+        ? stressRecoveryPlan(usableGraph(graph), traffic.requestsPerSecond)?.failover.offlineServerId
+        : undefined;
+      const next = cache.get(graph, traffic, offlineServerId);
       const previous = latest.current;
       if (previous === next) return;
       latest.current = next;

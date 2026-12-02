@@ -79,16 +79,15 @@ test("the prompt carries the design with ids, the engine's numbers, the library 
   assert.deepEqual(measured, JSON.parse(JSON.stringify(describeEvaluation(evaluation))));
   assert.match(prompt, /Database \[database\]: PostgreSQL \[postgresql\] \(default\), MySQL \[mysql\], MongoDB \[mongodb\]/);
   assert.ok(!/Custom \[custom\]/.test(prompt), "the AI never adds custom components");
-  assert.match(prompt, /beginner/i);
+  assert.match(prompt, /new to system design: use plain words/);
   assert.match(prompt, /Never invent metrics/);
-  assert.match(prompt, /You are Archie, the official AI system design coach/);
-  assert.match(prompt, /Read the conversation history before answering/);
-  assert.match(prompt, /Answer the latest user message directly/);
-  assert.match(prompt, /do not add unrelated advice or code suggestions/);
-  assert.match(prompt, /illustrative rather than part of the user's actual design/);
-  assert.match(prompt, /friendly, encouraging, and analytical/i);
-  // Archie answers in one sentence.
-  assert.match(prompt, /Output exactly one sentence/);
+  assert.match(prompt, /You are Archie, the system design reviewer inside ARCHITECH/);
+  assert.match(prompt, /Read the conversation history/);
+  assert.match(prompt, /an example, not part of the design/);
+  assert.match(prompt, /Never show component ids/);
+  // Without a question that asks for an overview, Archie answers directly and briefly.
+  assert.match(prompt, /Answer in one or two sentences of plain text, at most 50 words/);
+  assert.ok(!prompt.includes("Request path:"));
   assert.match(prompt, /Call it at most once per answer/);
 });
 
@@ -207,7 +206,7 @@ test("a turn streams the answer, then checked suggestions with a before/after pr
 
   assert.equal(calls.length, 1);
   assert.deepEqual(calls[0].tools, [PROPOSE_CHANGES_TOOL]);
-  assert.match(calls[0].system, /name the trade-off directly, still in one sentence/i);
+  assert.match(calls[0].system, /name the trade-off directly/i);
   assert.deepEqual(calls[0].messages, ask());
 });
 

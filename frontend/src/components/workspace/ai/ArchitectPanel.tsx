@@ -9,6 +9,7 @@ import { ArrowDown, MessageSquarePlus, Send, Square, X } from "lucide-react";
 
 import type { MetricsSnapshot, SuggestionEvent } from "../../../lib/ai/architectChat";
 import { demoFailureSuggestion } from "../../../lib/ai/demoFailure";
+import { autoAlign } from "../../../lib/architecture/autoLayout";
 import { applyChanges } from "../../../lib/ai/changes";
 import {
   askArchitect,
@@ -20,6 +21,7 @@ import {
 } from "../../../lib/ai/chatClient";
 import { buildChatHistory, validateConversation, withoutDemoFailures, type SavedTurn } from "../../../lib/ai/conversation";
 import type { CustomTechnology } from "../../../lib/projects/customTechnologies";
+import type { ProjectAbout } from "../../../lib/projects/projectAbout";
 import { graphFromCanvas } from "../../../lib/projects/projectPayload";
 import { DesignTrafficContext } from "../DesignTrafficContext";
 import { ArchieEnabledContext } from "../ArchieContext";
@@ -145,7 +147,7 @@ function SuggestionCard({ suggestion, status, onApply, streaming }: {
         <PanelText role="status">Added to your design · undo with Ctrl/Cmd+Z</PanelText>
       ) : (
         <PanelActions>
-          <PanelAction variant="primary" onClick={onApply} disabled={streaming}>{suggestion.id === "demo-api-fix" ? "Apply fixes" : "Apply change"}</PanelAction>
+          <PanelAction variant="primary" onClick={onApply} disabled={streaming}>{suggestion.id === "demo-load-balancer-fix" ? "Apply Fix" : suggestion.id === "demo-api-fix" ? "Apply fixes" : "Apply change"}</PanelAction>
         </PanelActions>
       )}
       {status && status !== "applied" && <PanelText role="alert" tone="danger">{status}</PanelText>}
@@ -165,6 +167,7 @@ export default function ArchitectPanel({
   revealKey,
   onApply,
   customTechnologies,
+  project,
   review,
   reviewDetail = false,
   asked = null,
@@ -174,7 +177,7 @@ export default function ArchitectPanel({
   review?: ReactNode;
   reviewDetail?: boolean;
   // A question handed over from elsewhere (a design check finding), asked once per new key.
-  asked?: { key: number; text: string; failureNodeId?: string } | null;
+  asked?: { key: number; text: string; failureNodeId?: string; stressRecovery?: boolean } | null;
   // The conversation is saved with this project and restored when the panel opens.
   // Null outside a saved project (a system breakdown): the conversation lasts as long as the page.
   projectId: string | null;
@@ -184,6 +187,8 @@ export default function ArchitectPanel({
   // Replaces the design in one undo step.
   onApply: (next: { nodes: ArchitectureFlowNode[]; edges: Edge[] }) => void;
   customTechnologies?: readonly CustomTechnology[];
+  // The project's name and, for an imported one, its repository: tells Archie what the system is for.
+  project?: { title: string; about?: ProjectAbout };
 }) {
   const { getNodes, getEdges, setNodes } = useReactFlow<ArchitectureFlowNode, Edge>();
   const [focus, setFocus] = useState<string[]>(() => getNodes().filter((node) => node.selected).map((node) => node.id));
@@ -289,9 +294,10 @@ export default function ArchitectPanel({
     try {
       await waitFor(thinkingTime(), controller.signal);
       await askArchitect({
-        graph: graphFromCanvas(getNodes(), getEdges(), customTechnologies ? [...customTechnologies] : undefined),
+        graph: graphFromCanvas(getNodes(), getEdges(), customTechnologies ? [...customTechnologies] : undefined, project?.about),
         traffic,
         messages,
+        title: project?.title,
         focus,
         signal: controller.signal,
         onUsage: setUsage,
@@ -326,7 +332,8 @@ export default function ArchitectPanel({
       }));
       return;
     }
-    onApply({ nodes: result.nodes, edges: result.edges });
+    const nodes = suggestion.id === "demo-load-balancer-fix" ? autoAlign(result.nodes, result.edges) : result.nodes;
+    onApply({ nodes, edges: result.edges });
     updateAssistant(turnId, (turn) => ({ ...turn, applied: { ...turn.applied, [suggestion.id]: "applied" } }));
   };
 
@@ -342,7 +349,7 @@ export default function ArchitectPanel({
     lastAsked.current = asked.key;
     if (!asked.failureNodeId) { void ask(asked.text); return; }
     const graph = graphFromCanvas(getNodes(), getEdges(), customTechnologies ? [...customTechnologies] : undefined);
-    const answer = demoFailureSuggestion(graph, traffic, asked.failureNodeId);
+    const answer = demoFailureSuggestion(graph, traffic, asked.failureNodeId, asked.stressRecovery === true);
     const at = Date.now();
     const answerId = nextId.current++;
     // Archie thinks first, with the same animation as a real answer, so the reply does not
@@ -359,7 +366,7 @@ export default function ArchitectPanel({
       .then(() => updateAssistant(answerId, (turn) => ({
         ...turn,
         text: answer.ok
-          ? "The API server is receiving more requests than it can handle. Requests back up here, so they cannot reliably reach the database or cache. Put a load balancer in front of it and add a second API server, so the two share the load; the estimates below show the effect and the extra cost."
+          ? `The API server is receiving more requests than it can handle. Requests back up here before they reach the database or cache. ${answer.event.reason}`
           : answer.error,
         suggestions: answer.ok ? [answer.event] : [],
         done: true,

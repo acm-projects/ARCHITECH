@@ -3,6 +3,7 @@ import { parseDocument } from "yaml";
 import { classify, composeDesign, readComposeServices } from "../../github/composeDesign.ts";
 import { slug } from "../../github/detectStack.ts";
 import { sanitizeCustomTechnologies, type CustomTechnology } from "../../projects/customTechnologies.ts";
+import { sanitizeAbout } from "../../projects/projectAbout.ts";
 import { GRAPH_SCHEMA_VERSION, type GraphDocument, validateGraph } from "../../projects/projectPayload.ts";
 import { COLUMN_WIDTH, ROW_HEIGHT } from "../../github/buildDesign.ts";
 import type { ArchitectureNodeType, NodeProperties } from "../types.ts";
@@ -193,6 +194,9 @@ export function designFromCompose(text: string): ComposeRead {
     technologies = sanitizeCustomTechnologies(meta.technologies) ?? [];
     if (!Array.isArray(meta.technologies) || technologies.length < meta.technologies.length) warnings.push("Some x-architech.technologies entries were invalid and were skipped.");
   }
+  // Edited by hand it may be anything: kept only when it is still a repository and a description.
+  const about = meta.about === undefined ? undefined : sanitizeAbout(meta.about);
+  if (meta.about !== undefined && !about) warnings.push("x-architech.about was invalid and was skipped.");
 
   const graph: GraphDocument = {
     schemaVersion: GRAPH_SCHEMA_VERSION,
@@ -209,6 +213,7 @@ export function designFromCompose(text: string): ComposeRead {
     })),
     edges: edges.map((edge) => ({ id: `${edge.source}->${edge.target}`, ...edge })),
     ...(technologies.length > 0 ? { customTechnologies: technologies } : {}),
+    ...(about ? { about } : {}),
   };
   return finish(typeof meta.title === "string" ? meta.title : undefined, graph, warnings);
 }

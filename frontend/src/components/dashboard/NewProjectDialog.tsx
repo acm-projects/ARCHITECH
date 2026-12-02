@@ -30,6 +30,8 @@ export default function NewProjectDialog({
   const openingRef = useRef(false);
   const [step, setStep] = useState<SetupStep>(initialGit ? "git" : "start");
   const [isImporting, setIsImporting] = useState(false);
+  // The Git step's review of the imported compose file.
+  const [reviewing, setReviewing] = useState(false);
   const [isNavigating, startNavigation] = useTransition();
   const busy = isOpening || isImporting || isNavigating;
 
@@ -45,7 +47,7 @@ export default function NewProjectDialog({
 
   useEffect(() => {
     headingRef.current?.focus();
-  }, [step]);
+  }, [step, reviewing]);
 
   const openImported = (project: Project) => {
     if (openingRef.current) return;
@@ -58,6 +60,7 @@ export default function NewProjectDialog({
       ref={dialogRef}
       aria-labelledby="new-project-title"
       className="ax-new-project-dialog"
+      data-step={step === "git" && reviewing ? "review" : step}
       onCancel={event => {
         event.preventDefault();
         if (!busy) onDismiss();
@@ -71,7 +74,7 @@ export default function NewProjectDialog({
     >
       <div className="ax-new-project-heading">
         <h2 ref={headingRef} tabIndex={-1} id="new-project-title">
-          {step === "git" ? "Choose a repository" : "New project"}
+          {step === "git" ? (reviewing ? "Review import" : "Choose a repository") : "New project"}
         </h2>
         <button type="button" aria-label="Close new project" onClick={onDismiss} disabled={busy}>
           <X size={16} aria-hidden="true" />
@@ -79,7 +82,8 @@ export default function NewProjectDialog({
       </div>
       {step === "git" && (
         <GitRepositoryPicker
-          onBack={() => setStep("start")}
+          onBack={() => { setReviewing(false); setStep("start"); }}
+          onReviewChange={setReviewing}
           onBusyChange={setIsImporting}
           onImported={openImported}
         />

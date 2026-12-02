@@ -886,22 +886,37 @@ test("a client that fans out to many components still gets a latency", () => {
   assert.doesNotThrow(() => result.findings.map((f) => f.title));
 });
 
-test("10x traffic recovery requires the load balancer to feed two distinct API servers", () => {
+test("10x traffic recovers when two balanced API servers share a database", () => {
   const base = simple();
   const nodes = [...base.nodes, n("lb", "load-balancer"), n("s2", "server"), n("cache", "cache")];
   const singleServer = [e("c", "lb"), e("lb", "s"), e("s", "d")];
   const balanced = [...singleServer, e("lb", "s2"), e("s2", "d"), e("s", "cache"), e("s2", "cache")];
   const traffic = { requestsPerSecond: 10_000 };
 
-  for (const edges of [base.edges, singleServer, [...singleServer, e("lb", "s")], [...balanced, e("c", "s")]]) {
+  for (const edges of [base.edges, [...balanced, e("c", "s")]]) {
     assert.ok(run(graphOf(nodes, edges), traffic, true).metrics.effectiveRps < 10_000);
   }
+
+  const scaledNodes = [n("c", "client"), n("s", "server", { replicas: 6 }), n("d", "database")];
+  const scaledDirect = run(graphOf(scaledNodes, base.edges), traffic, true);
+  assert.equal(scaledDirect.limitingNodeId, "s");
+  assert.ok(scaledDirect.bottlenecks.some(item => item.nodeId === "s" && item.state === "saturated"));
+  const oneServer = run(graphOf(nodes, singleServer), traffic, true);
+  assert.ok(oneServer.metrics.effectiveRps < 10_000);
+  const separateDatabases = balanced.filter(edge => edge.source !== "s2" || edge.target !== "d");
+  separateDatabases.push(e("s2", "d2"));
+  assert.ok(run(graphOf([...nodes, n("d2", "database")], separateDatabases), traffic, true).metrics.effectiveRps < 10_000);
 
   const recovered = run(graphOf(nodes, balanced), traffic, true);
   assert.equal(recovered.metrics.effectiveRps, 10_000);
   assert.deepEqual(recovered.bottlenecks, []);
-  assert.equal(node(recovered, "s")?.demandRps, 5_000);
-  assert.equal(node(recovered, "s2")?.demandRps, 5_000);
+  assert.equal(node(recovered, "s")?.demandRps, 0);
+  assert.equal(node(recovered, "s")?.availability, 0);
+  assert.equal(node(recovered, "s2")?.demandRps, 10_000);
+  const swapped = nodes.map(item => ({ ...item, position: { x: 0, y: item.id === "s2" ? -20 : 0 } }));
+  const swappedRun = run(graphOf(swapped, balanced), traffic, true);
+  assert.equal(node(swappedRun, "s2")?.demandRps, 0);
+  assert.equal(node(swappedRun, "s")?.demandRps, 10_000);
   assert.ok(run(graphOf(nodes, balanced), traffic).bottlenecks.length > 0);
   assert.ok(run(graphOf(nodes, balanced), { requestsPerSecond: 11_000 }, true).bottlenecks.length > 0);
 });
