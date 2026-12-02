@@ -25,6 +25,7 @@ type WorkspaceInspectorProps = {
   controller: WorkspaceInspectorController;
   onClearSelection: () => void;
   onApply: ComponentProps<typeof ArchitectPanel>["onApply"];
+  onPreview?: ComponentProps<typeof ArchitectPanel>["onPreview"];
   customTechnologies?: readonly CustomTechnology[];
   project?: ComponentProps<typeof ArchitectPanel>["project"];
   guidance: ReactNode;
@@ -167,7 +168,7 @@ export function SimulationControl({ projectId, panelHost, expanded, onToggle, ru
 
 export default function WorkspaceInspector({
   projectId,
-  nodes, controller, onClearSelection, onApply, customTechnologies, project,
+  nodes, controller, onClearSelection, onApply, onPreview, customTechnologies, project,
   guidance,
   review, reviewDetail, asked,
 }: Omit<WorkspaceInspectorProps, "runs">) {
@@ -239,6 +240,7 @@ export default function WorkspaceInspector({
           review={review}
           reviewDetail={reviewDetail}
           asked={asked}
+          onPreview={onPreview}
         />
       )}
     </>

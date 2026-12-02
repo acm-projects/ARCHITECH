@@ -98,13 +98,13 @@ test("with a focus, suggestions may only change the selection or connect to it",
   assert.equal(outsideFocus(ops([{ op: "disconnect", from: "queue-1", to: "worker-1" }]), SELECTION), "disconnect queue-1 -> worker-1");
 });
 
-async function run(focus: string[] | undefined, events: ModelEvent[]) {
+async function run(focus: string[] | undefined, events: ModelEvent[], question = messages[0].content) {
   const calls: Parameters<ChatModel>[0][] = [];
   const model: ChatModel = async function* (input) {
     calls.push(input);
     yield* events;
   };
-  const parsed = validateChatRequest({ graph: graph(), messages, ...(focus ? { focus: { nodeIds: focus } } : {}) });
+  const parsed = validateChatRequest({ graph: graph(), messages: [{ role: "user", content: question }], ...(focus ? { focus: { nodeIds: focus } } : {}) });
   assert.ok(parsed.ok);
   const out: ChatEvent[] = [];
   for await (const event of runArchitectChat({ request: parsed.value, level: "Beginner", model })) out.push(event);
@@ -116,16 +116,22 @@ test("a turn with a focus sends the focus block and leaves out suggestions outsi
   const inside = { title: "More API servers", reason: "", changes: [{ op: "set_setting", node: "server-1", key: "replicas", value: 3 }] };
   const tool = (input: unknown): ModelEvent => ({ type: "tool", name: "propose_changes", input });
 
-  const focused = await run(SELECTION, [{ type: "text", text: "This part…" }, tool(outside), tool(inside)]);
+  // ("Explain this part" asks to understand, which never gets a fix: these ask for a change.)
+  const focused = await run(SELECTION, [{ type: "text", text: "This part…" }, tool(outside), tool(inside)], "How do I handle more load here?");
   assert.match(focused.calls[0].system, /<focus>/);
   // The one outside the selection is dropped without a note; the one inside is offered.
   assert.deepEqual(focused.out.map((e) => e.type), ["text", "suggestion", "done"]);
   assert.equal((focused.out[1] as { title: string }).title, "More API servers");
 
   // The same suggestion is fine without a focus.
-  const whole = await run(undefined, [tool(outside)]);
+  const whole = await run(undefined, [tool(outside)], "How do I handle more emails?");
   assert.ok(!whole.calls[0].system.includes("<focus>"));
   assert.deepEqual(whole.out.map((e) => e.type), ["suggestion", "done"]);
+
+  // "What am I looking at?" with something selected is still only a question: no fix, no tool.
+  const looking = await run(SELECTION, [{ type: "text", text: "This part…" }, tool(inside)], "what am I looking at?");
+  assert.deepEqual(looking.calls[0].tools, []);
+  assert.deepEqual(looking.out.map((e) => e.type), ["text", "done"]);
 });
 
 test("the cache key depends on the focus but not on its order", () => {

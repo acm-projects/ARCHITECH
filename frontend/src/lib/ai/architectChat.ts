@@ -3,7 +3,7 @@ import { asksForFix, bestFix, suggestionsFromText } from "./textSuggestions.ts";
 import { evaluateArchitecture } from "../architecture/evaluation/evaluate.ts";
 import { validateGraph, type GraphDocument } from "../projects/projectPayload.ts";
 import type { ExperienceLevel } from "../../types.ts";
-import { PROPOSE_CHANGES_TOOL, buildArchitectSystemPrompt } from "./architectPrompt.ts";
+import { PROPOSE_CHANGES_TOOL, asksForFixes, buildArchitectSystemPrompt } from "./architectPrompt.ts";
 import { applyChanges, parseSuggestion, type Change } from "./changes.ts";
 
 // One turn of the AI Architect chat, independent of HTTP and of the AI provider (tested with a
@@ -191,6 +191,19 @@ export function prepareSuggestion(
   };
 }
 
+// "What is this system?" or "what am I looking at?" is analysis, not a request to change it:
+// no fix to apply comes back, also when part of the design is selected.
+export function offersFixes(request: ChatRequest): boolean {
+  return asksForFixes(request.messages.at(-1)?.content);
+}
+
+// The reply as the user may see it: an answer that offers no fixes never carries one, wherever
+// it came from (the model, or a reply cached before that rule).
+export async function* allowedEvents(request: ChatRequest, events: AsyncIterable<ChatEvent>): AsyncIterable<ChatEvent> {
+  const fixes = offersFixes(request);
+  for await (const event of events) if (fixes || event.type !== "suggestion") yield event;
+}
+
 export function runArchitectChat(input: {
   request: ChatRequest;
   level: ExperienceLevel;
@@ -200,9 +213,12 @@ export function runArchitectChat(input: {
   const { graph, traffic, messages, title } = input.request;
   const focus = input.request.focus?.nodeIds;
   const evaluation = evaluateArchitecture({ graph: graph as never, traffic });
-  const system = buildArchitectSystemPrompt({ graph, evaluation, level: input.level, focus, title, question: messages.at(-1)?.content });
+  const question = messages.at(-1)?.content;
+  const system = buildArchitectSystemPrompt({ graph, evaluation, level: input.level, focus, title, question });
   const before = snapshot(evaluation);
-  const stream = input.model({ system, messages, tools: [PROPOSE_CHANGES_TOOL], maxTokens: MAX_REPLY_TOKENS, signal: input.signal });
+  const fixes = offersFixes(input.request);
+  const tools = fixes ? [PROPOSE_CHANGES_TOOL] : [];
+  const stream = input.model({ system, messages, tools, maxTokens: MAX_REPLY_TOKENS, signal: input.signal });
 
   return (async function* () {
     let suggestions = 0;
@@ -212,7 +228,7 @@ export function runArchitectChat(input: {
         answer += event.text ?? "";
         if (event.text) yield { type: "text", text: event.text };
       } else if (event.name === PROPOSE_CHANGES_TOOL.name) {
-        if (suggestions >= MAX_SUGGESTIONS) continue;
+        if (!fixes || suggestions >= MAX_SUGGESTIONS) continue;
         const prepared = prepareSuggestion(event.input, graph, traffic, before, `s${suggestions + 1}`, focus);
         // A change that does not fit the design is left out quietly: the answer still stands, and
         // the fallback below can offer one that does.
@@ -224,7 +240,7 @@ export function runArchitectChat(input: {
     }
     // The answer named fixes but sent none to apply: build them from the design, so what Archie
     // recommends can still be applied with one click. Checked and previewed like any other.
-    if (suggestions === 0) {
+    if (fixes && suggestions === 0) {
       let made = 0;
       for (const suggestion of suggestionsFromText(answer, graph)) {
         if (made >= MAX_TEXT_SUGGESTIONS) break;
@@ -234,8 +250,7 @@ export function runArchitectChat(input: {
         yield prepared.event;
       }
       // Asked how to fix it, and still nothing to apply: offer the design's best fix anyway.
-      const question = messages.at(-1)?.content ?? "";
-      if (made === 0 && asksForFix(question)) {
+      if (made === 0 && asksForFix(question ?? "")) {
         const limiting = evaluation.nodes.find((node) => node.nodeId === evaluation.limitingNodeId)?.type ?? null;
         const fix = bestFix(graph, limiting);
         const prepared = fix && prepareSuggestion(fix, graph, traffic, before, "t1", focus);

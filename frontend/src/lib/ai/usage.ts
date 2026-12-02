@@ -130,8 +130,8 @@ export function cacheKey(input: { model: string; level: string; request: ChatReq
     .map((node) => ({ id: node.id, data: node.data }));
   const edges = graph.edges.map((edge) => `${edge.source} -> ${edge.target}`).sort();
   const material = canonicalJson({
-    // 3: the reworked prompt (overview answers, project context); older answers are not reused.
-    version: 3,
+    // 4: overview answers carry no fixes; older answers (which could) are not reused.
+    version: 4,
     model: input.model,
     level: input.level,
     graph: { schemaVersion: graph.schemaVersion, nodes, edges, customTechnologies: graph.customTechnologies ?? null, about: graph.about ?? null },

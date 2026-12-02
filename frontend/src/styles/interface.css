@@ -6415,6 +6415,13 @@ body,
   background: var(--ax-dialog-tint);
   color: var(--ax-dialog-tint-ink);
 }
+/* Archie stands on his own, without the tinted tile. */
+.ax-new-project-icon[data-art="archie"] { background: transparent; }
+
+/* A small Archie: the drawing, with his pupils drawn over it at the same scale. */
+.archie-icon { position: relative; display: inline-block; flex: none; }
+.archie-icon img { object-fit: contain; }
+.archie-icon > svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 
 .ax-new-project-dialog button { cursor: pointer; }
 .ax-new-project-dialog button:hover:not(:disabled) { background: var(--neutral-50); border-color: var(--neutral-400); }
