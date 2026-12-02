@@ -83,6 +83,7 @@ export function useLearnMode({
     enabled: exploring,
     nodes,
     edges,
+    stressRecovery: true,
   });
 
   // Learn Reset uses this to remove old Run Design / System Review results

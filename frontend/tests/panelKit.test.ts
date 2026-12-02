@@ -11,7 +11,6 @@ const PANELS = [
   "src/components/workspace/StressTestPanel.tsx",
   "src/components/workspace/DesignCheck.tsx",
   "src/components/workspace/ComponentInspector.tsx",
-  "src/components/workspace/DesignComparisonTable.tsx",
   "src/components/workspace/history/HistoryPanel.tsx",
   "src/components/workspace/ai/ArchitectPanel.tsx",
   "src/components/challenge/ChallengeCard.tsx",
@@ -19,7 +18,7 @@ const PANELS = [
 ];
 
 test("right panels are built from the panel kit, with no layout of their own", () => {
-  for (const path of PANELS.filter((panel) => !panel.endsWith("DesignComparisonTable.tsx"))) {
+  for (const path of PANELS) {
     assert.match(read(path), /panel\/Panel"/, `${path} uses the kit`);
   }
   for (const path of PANELS) {

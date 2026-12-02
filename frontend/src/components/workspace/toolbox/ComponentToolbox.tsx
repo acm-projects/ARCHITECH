@@ -2,7 +2,7 @@
 
 import { useState, type CSSProperties, type ReactNode } from "react";
 
-import { ChevronDown, Layers, MoreHorizontal, Puzzle, X } from "lucide-react";
+import { Layers, MoreHorizontal, Puzzle, X } from "lucide-react";
 
 import CanvasPanel from "./CanvasPanel";
 import ComponentGlyph from "../ComponentGlyph";
@@ -12,88 +12,56 @@ import {
   type ComponentFamily,
   componentGroups,
   writeComponentDragData,
-  type ComponentDefinition,
 } from "../componentCatalog";
 import { setComponentDragImage } from "./dragPreview";
-import { TechnologyDragList } from "../TechnologyPicker";
+import type { ArchitectureNodeData } from "../nodes/ArchitectureNode";
 import type { CustomTechnology } from "../../../lib/projects/customTechnologies";
 
-// One draggable row, used by both category panels and the full library. Dragging onto the
-// canvas is the only way to add a component: rows have no click or keyboard action. The
-// chevron opens the component's technologies (with numbers sized for the design's traffic);
-// dragging one of those adds the component already set to that technology.
-function ComponentRow({
-  component,
-  open,
-  onToggle,
+// One row of the menu, used by category panels, the full library and "From your repo". Clicking
+// it (or Enter / Space) places the component on the canvas; dragging it places it where it is
+// dropped.
+function AddRow({
+  data,
+  label,
+  title,
+  glyph,
+  color,
+  onAdd,
 }: {
-  component: ComponentDefinition;
-  open: boolean;
-  onToggle: () => void;
+  data: ArchitectureNodeData;
+  label: string;
+  title: string;
+  glyph: ArchitectureNodeData["type"];
+  color: string;
+  onAdd: (data: ArchitectureNodeData) => void;
 }) {
-  const listId = `technologies-${component.type}`;
   return (
-    <div
+    <button
+      type="button"
       draggable
-      aria-label={component.label}
-      title={component.description}
+      aria-label={`Add ${label}`}
+      title={title}
+      onClick={() => onAdd(data)}
       onDragStart={(event) => {
-        writeComponentDragData(event.dataTransfer, component);
-        setComponentDragImage(
-          event.dataTransfer,
-          component.label,
-          event.currentTarget.querySelector("svg"),
-          FAMILY_COLORS[component.family],
-        );
+        writeComponentDragData(event.dataTransfer, data);
+        setComponentDragImage(event.dataTransfer, label, event.currentTarget.querySelector("svg"), color);
       }}
-      style={{ "--ax-family": FAMILY_COLORS[component.family] } as CSSProperties}
+      style={{ "--ax-family": color } as CSSProperties}
       className="ax-item"
     >
-      <ComponentGlyph type={component.type} className="ax-item-glyph" />
-      <span className="ax-component-name min-w-0 flex-1 truncate">{component.label}</span>
-      <button
-        type="button"
-        className="ax-icon-btn ax-tech-toggle shrink-0"
-        aria-label={`${open ? "Hide" : "Show"} ${component.label} technologies`}
-        aria-expanded={open}
-        aria-controls={open ? listId : undefined}
-        onClick={onToggle}
-      >
-        <ChevronDown size={12} aria-hidden="true" data-open={open || undefined} />
-      </button>
-    </div>
+      <ComponentGlyph type={glyph} className="ax-item-glyph" />
+      <span className="ax-component-name min-w-0 flex-1 truncate">{label}</span>
+    </button>
   );
 }
 
-// One technology from the project's imported repository that the app does not model. Dragging
-// it places a Custom component named after it, measured as what it acts like (if known).
-function CustomTechnologyRow({ technology }: { technology: CustomTechnology }) {
-  return (
-    <div
-      draggable
-      aria-label={technology.name}
-      title={technology.evidence.join("\n")}
-      onDragStart={(event) => {
-        writeComponentDragData(event.dataTransfer, {
-          type: "custom",
-          label: technology.name,
-          properties: { technology: technology.name, ...(technology.actsAs ? { actsAs: technology.actsAs } : {}) },
-        });
-        setComponentDragImage(
-          event.dataTransfer,
-          technology.name,
-          event.currentTarget.querySelector("svg"),
-          FAMILY_COLORS.general,
-        );
-      }}
-      style={{ "--ax-family": FAMILY_COLORS.general } as CSSProperties}
-      className="ax-item"
-    >
-      <ComponentGlyph type="custom" className="ax-item-glyph" />
-      <span className="ax-component-name min-w-0 flex-1 truncate">{technology.name}</span>
-    </div>
-  );
-}
+// A technology from the project's imported repository that the app does not model places a
+// Custom component named after it, measured as what it acts like (if known).
+const customTechnologyData = (technology: CustomTechnology): ArchitectureNodeData => ({
+  type: "custom",
+  label: technology.name,
+  properties: { technology: technology.name, ...(technology.actsAs ? { actsAs: technology.actsAs } : {}) },
+});
 
 // Match the catalog's families; component definitions and ordering stay in the catalog.
 const CATEGORIES = componentGroups("");
@@ -106,6 +74,7 @@ export type ToolboxTool = {
   icon: ReactNode;
   // Short real state on the button, such as an issue count.
   badge?: string;
+  notification?: ReactNode;
   open: boolean;
   disabled?: boolean;
   title?: string;
@@ -115,20 +84,20 @@ export type ToolboxTool = {
 export default function ComponentToolbox({
   customTechnologies = [],
   tools = [],
+  onAdd,
 }: {
   // Technologies from the project's imported repository; shown under "From your repo".
   customTechnologies?: readonly CustomTechnology[];
   tools?: readonly ToolboxTool[];
+  // Places a clicked component on the canvas.
+  onAdd: (data: ArchitectureNodeData) => void;
 }) {
   // null closes the flyout; a family opens only its components; "all" is the More library;
   // "repo" is the imported repository's own technologies.
   const [category, setCategory] = useState<ComponentFamily | "all" | "repo" | null>(null);
   const [query, setQuery] = useState("");
-  // The one component whose technologies are showing, if any.
-  const [technologiesOf, setTechnologiesOf] = useState<ComponentDefinition["type"] | null>(null);
   const groups =
     category === "repo" ? [] : componentGroups(query).filter((group) => category === "all" || group.family === category);
-  const expandedComponent = groups.flatMap((group) => group.components).find((component) => component.type === technologiesOf);
   const title =
     category === "repo"
       ? "From your repo"
@@ -138,7 +107,6 @@ export default function ComponentToolbox({
     if (next === category) return;
     setCategory(next);
     setQuery("");
-    setTechnologiesOf(null);
   };
 
   return (
@@ -169,7 +137,8 @@ export default function ComponentToolbox({
           ))}
           {tools.length > 0 && <li className="ax-rail-separator" aria-hidden="true" />}
           {tools.map((tool) => (
-            <li key={tool.key}>
+            <li key={tool.key} className="ax-tool-item">
+              {tool.notification}
               <button type="button" className="ax-panel-handle" data-tool={tool.key}
                 aria-label={tool.badge ? `${tool.label}, ${tool.badge}` : tool.label}
                 aria-expanded={tool.open} disabled={tool.disabled} title={tool.disabled ? tool.title : tool.label}
@@ -204,7 +173,8 @@ export default function ComponentToolbox({
               <ul className="ax-component-options">
                 {customTechnologies.map((technology) => (
                   <li key={technology.id}>
-                    <CustomTechnologyRow technology={technology} />
+                    <AddRow data={customTechnologyData(technology)} label={technology.name}
+                      title={technology.evidence.join("\n")} glyph="custom" color={FAMILY_COLORS.general} onAdd={onAdd} />
                   </li>
                 ))}
               </ul>
@@ -212,25 +182,16 @@ export default function ComponentToolbox({
           )}
           {category !== "repo" && groups.length === 0 && <p className="ax-card-body">No matching components</p>}
           {groups.map((group) => (
-            <section key={group.family} aria-label={group.label} className="ax-library-group" data-detail={expandedComponent?.family === group.family || undefined}>
+            <section key={group.family} aria-label={group.label} className="ax-library-group">
               {category === "all" && <h3 className="ax-section-label">{group.label}</h3>}
               <ul className="ax-component-options">
                 {group.components.map((component) => (
                   <li key={component.type}>
-                    <ComponentRow
-                      component={component}
-                      open={technologiesOf === component.type}
-                      onToggle={() =>
-                        setTechnologiesOf((shown) => (shown === component.type ? null : component.type))
-                      }
-                    />
+                    <AddRow data={component} label={component.label} title={component.description}
+                      glyph={component.type} color={FAMILY_COLORS[component.family]} onAdd={onAdd} />
                   </li>
                 ))}
               </ul>
-              {expandedComponent?.family === group.family && <div className="ax-library-detail">
-                <h3>{expandedComponent.label}</h3>
-                <TechnologyDragList component={expandedComponent} id={`technologies-${expandedComponent.type}`} />
-              </div>}
             </section>
           ))}
         </div>

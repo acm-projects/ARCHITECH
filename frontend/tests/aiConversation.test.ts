@@ -79,3 +79,10 @@ test("chat history sends no more than four messages including the latest questio
   assert.deepEqual(messages[messages.length - 1], { role: "user", content: "Latest question" });
   assert.equal(messages[0].role, "user");
 });
+
+test('older saved demo failure exchanges do not replace normal Archie starters', async () => {
+  const { withoutDemoFailures } = await import('../src/lib/ai/conversation.ts');
+  const unrelated = { role: 'user', text: 'Explain my design', focusCount: 0 };
+  const turns = [unrelated, { role:'user', text:'The simulation stopped at API Server because it is overloaded. Explain why and how I can fix it.', focusCount:0 }, { role:'assistant', text:'Demo', suggestions:[{ id:'demo-api-fix' }], notes:[], applied:{} }];
+  assert.deepEqual(withoutDemoFailures(turns as Parameters<typeof withoutDemoFailures>[0]), [unrelated]);
+});
