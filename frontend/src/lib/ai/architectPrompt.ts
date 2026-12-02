@@ -188,7 +188,8 @@ export function describeProject(graph: GraphDocument, title?: string) {
 
 // Which kind of answer a question needs. "What is this system?" needs an overview; "why is the
 // API slow?" needs one direct, specific answer. Decided here, so the model is told, not left to guess.
-export type AnswerKind = "overview" | "specific";
+// "incident" is the question Learn more sends after a run stops at an overloaded component.
+export type AnswerKind = "overview" | "specific" | "incident";
 // Generous on purpose: however someone types "what am I looking at", it is an overview. "what",
 // "wat", "whats", "what's" and "what is" all count.
 const WHAT = String.raw`\bw?h?at(?:'?s|\s+is|\s+are|\s+does)?\b`;
@@ -210,19 +211,24 @@ const SPECIFIC_QUESTION = new RegExp(
   String.raw`\b(?:why|fix|improve|scale|scaling|bottlenecks?|slow|slower|faster|cheaper|reduce|wrong|broken|break|fails?|failing|failure|risks?|risky|issues?|problems?|bugs?|should|add|remove|replace|optimi[sz]e|latency|p95|costs?|price|capacity|throughput|overload(?:ed)?|handle)\b`,
   "i",
 );
+// Learn more's question, as the workspace words it: "The simulation stopped at API Server because it
+// is overloaded. Explain why and how I can fix it."
+const INCIDENT_QUESTION = /^\s*The simulation stopped at .+ because it is overloaded\b/i;
 export function answerKind(question: string | undefined): AnswerKind {
+  if (question && INCIDENT_QUESTION.test(question)) return "incident";
   return question && OVERVIEW_QUESTION.test(question) && !SPECIFIC_QUESTION.test(question) ? "overview" : "specific";
 }
 
 // A boxed selection is always about that part, so it never gets a whole-system overview.
 export function promptAnswerKind(question: string | undefined, focus: readonly string[] | undefined): AnswerKind {
-  return focus?.length ? "specific" : answerKind(question);
+  const kind = answerKind(question);
+  return focus?.length && kind === "overview" ? "specific" : kind;
 }
 
 // "What am I looking at?" asks to understand, not to change: it never gets a fix, whether it is
 // about the whole system or about a selected part.
 export function asksForFixes(question: string | undefined): boolean {
-  return answerKind(question) === "specific";
+  return answerKind(question) !== "overview";
 }
 
 const OVERVIEW_FORMAT = [
@@ -241,6 +247,15 @@ const OVERVIEW_FORMAT = [
   "Parts: Redis caches feeds; Amazon S3 stores the photos; Worker resizes uploads from the Upload queue; Auth0 signs users in.",
   "Numbers: It serves 2,000 req/s at 85 ms p95 for $640/month, and API Server is the limit at 72% busy.",
   "Watch: API Server is a single instance that everything depends on, so if it goes down every request fails.",
+].join("\n");
+
+// After a run stops at an overloaded component: a short answer tailored to this system.
+const INCIDENT_FORMAT = [
+  "The user's last simulation run stopped because the named component is overloaded at the traffic in <evaluation>. Answer in exactly three short sentences of plain text, at most 80 words in total, no lists, headings, markdown or line breaks:",
+  "1. What this system does for its users, in its own terms: use <project> (repositoryDescription, name) when it says; otherwise infer it from the components and say \"looks like\".",
+  "2. Why that component is the bottleneck: the requests per second it receives against what it can handle, its utilization, and what users feel (p95 latency or dropped requests), all from <evaluation>.",
+  "3. The one change that fixes it for this system, then call the propose_changes tool with exactly that change.",
+  "Use component names, never ids. If <project> has importNotes, respect them (alternative databases are not all in use).",
 ].join("\n");
 
 const SPECIFIC_FORMAT = [
@@ -278,7 +293,7 @@ export function buildArchitectSystemPrompt(input: {
     "You are Archie, the system design reviewer inside ARCHITECH. The user has a design on the canvas; tell them, accurately and specifically, what it is, how it behaves under the engine's numbers, and what to change.",
     "",
     "Output format (strict):",
-    kind === "overview" ? OVERVIEW_FORMAT : SPECIFIC_FORMAT,
+    kind === "overview" ? OVERVIEW_FORMAT : kind === "incident" ? INCIDENT_FORMAT : SPECIFIC_FORMAT,
     "- Do not greet, restate the question, praise, hedge, apologise, or end with a question.",
     "- Never show component ids (such as server-1); use the names from <design>.",
     "",

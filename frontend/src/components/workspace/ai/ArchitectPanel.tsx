@@ -249,7 +249,7 @@ export default function ArchitectPanel({
   onApply: (next: { nodes: ArchitectureFlowNode[]; edges: Edge[] }) => void;
   customTechnologies?: readonly CustomTechnology[];
   // The project's name and, for an imported one, its repository: tells Archie what the system is for.
-  project?: { title: string; about?: ProjectAbout };
+  project?: { title: string; imported?: boolean; about?: ProjectAbout };
 }) {
   const { getNodes, getEdges, setNodes } = useReactFlow<ArchitectureFlowNode, Edge>();
   const [focus, setFocus] = useState<string[]>(() => getNodes().filter((node) => node.selected).map((node) => node.id));
@@ -433,6 +433,9 @@ export default function ArchitectPanel({
     if (!asked || asked.key === lastAsked.current || busy || (!restored && !asked.failureNodeId)) return;
     lastAsked.current = asked.key;
     if (!asked.failureNodeId) { void ask(asked.text); return; }
+    // An imported repository is a real system, not the demo: Learn more asks the AI, which knows the
+    // repository and the run's numbers, instead of showing the scripted load balancer answer.
+    if (project?.imported || project?.about) { void ask(asked.text); return; }
     const graph = graphFromCanvas(getNodes(), getEdges(), customTechnologies ? [...customTechnologies] : undefined);
     const answer = demoFailureSuggestion(graph, traffic, asked.failureNodeId, asked.stressRecovery === true);
     const at = Date.now();
