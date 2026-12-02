@@ -26,6 +26,7 @@ import { ArchieEnabledContext } from "../ArchieContext";
 import type { ArchitectureFlowNode } from "../nodes/ArchitectureNode";
 import Panel, { PanelAction, PanelActions, PanelDelta, PanelGroup, PanelRow, PanelText } from "../panel/Panel";
 import { ArchiePortrait } from "./ArchiePanel";
+import { ArchieThinking, thinkingTime } from "./ArchieConversation";
 
 // The AI Architect: a chat docked to the right of the canvas. It sends the current design,
 // traffic and conversation to POST /api/ai/chat, shows the answer as it streams in, and shows
@@ -149,25 +150,6 @@ function SuggestionCard({ suggestion, status, onApply, streaming }: {
       )}
       {status && status !== "applied" && <PanelText role="alert" tone="danger">{status}</PanelText>}
     </PanelGroup>
-  );
-}
-
-// Archie takes a moment before answering, like the simulation does: long enough to read as
-// thought, short enough not to wait on. Random, so it does not feel mechanical.
-const THINKING_MS = { min: 1_200, max: 2_200 } as const;
-const thinkingTime = () => Math.round(THINKING_MS.min + Math.random() * (THINKING_MS.max - THINKING_MS.min));
-
-// While Archie works out an answer: his face bobbing and three dots, the state in words for
-// screen readers. Still under reduced motion.
-function ArchieThinking() {
-  return (
-    <div className="axp-thinking" role="status" aria-label="Archie is thinking">
-      <span className="axp-thinking-face"><ArchiePortrait /></span>
-      <span className="axp-thinking-text">
-        Archie is thinking
-        <span className="axp-dots" aria-hidden="true"><i /><i /><i /></span>
-      </span>
-    </div>
   );
 }
 
