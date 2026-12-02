@@ -6406,12 +6406,13 @@ body,
   background: var(--neutral-0);
   color: var(--neutral-950);
   font: inherit;
-  text-align: left;
+  text-align: center;
 }
 
 .ax-new-project-choice-copy {
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 10px;
   min-width: 0;
   padding-top: 3px;
@@ -6439,8 +6440,9 @@ body,
     grid-template-rows: auto;
     gap: 12px;
     padding: 16px;
+    text-align: left;
   }
-  .ax-new-project-choice-copy { gap: 6px; }
+  .ax-new-project-choice-copy { align-items: flex-start; gap: 6px; }
   .ax-new-project-choice-title { font-size: 18px; }
   .ax-new-project-choice-description { min-height: 0; }
 }
