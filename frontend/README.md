@@ -2,7 +2,18 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 
 ## Getting Started
 
-First, run the development server:
+Before the first run, and again whenever `src/lib/architecture/componentLibrary.ts` changes,
+apply the migrations and load the component library into the database:
+
+```bash
+npx prisma migrate deploy
+npx prisma db seed
+```
+
+Without the seed, saving any design that names a technology fails with
+`Unknown implementation "…"`.
+
+Then run the development server:
 
 ```bash
 npm run dev
