@@ -21,6 +21,7 @@ import {
 } from "../../../lib/ai/chatClient";
 import { buildChatHistory, validateConversation, withoutDemoFailures, type SavedTurn } from "../../../lib/ai/conversation";
 import type { CustomTechnology } from "../../../lib/projects/customTechnologies";
+import type { ProjectAbout } from "../../../lib/projects/projectAbout";
 import { graphFromCanvas } from "../../../lib/projects/projectPayload";
 import { DesignTrafficContext } from "../DesignTrafficContext";
 import { ArchieEnabledContext } from "../ArchieContext";
@@ -166,6 +167,7 @@ export default function ArchitectPanel({
   revealKey,
   onApply,
   customTechnologies,
+  project,
   review,
   reviewDetail = false,
   asked = null,
@@ -185,6 +187,8 @@ export default function ArchitectPanel({
   // Replaces the design in one undo step.
   onApply: (next: { nodes: ArchitectureFlowNode[]; edges: Edge[] }) => void;
   customTechnologies?: readonly CustomTechnology[];
+  // The project's name and, for an imported one, its repository: tells Archie what the system is for.
+  project?: { title: string; about?: ProjectAbout };
 }) {
   const { getNodes, getEdges, setNodes } = useReactFlow<ArchitectureFlowNode, Edge>();
   const [focus, setFocus] = useState<string[]>(() => getNodes().filter((node) => node.selected).map((node) => node.id));
@@ -290,9 +294,10 @@ export default function ArchitectPanel({
     try {
       await waitFor(thinkingTime(), controller.signal);
       await askArchitect({
-        graph: graphFromCanvas(getNodes(), getEdges(), customTechnologies ? [...customTechnologies] : undefined),
+        graph: graphFromCanvas(getNodes(), getEdges(), customTechnologies ? [...customTechnologies] : undefined, project?.about),
         traffic,
         messages,
+        title: project?.title,
         focus,
         signal: controller.signal,
         onUsage: setUsage,

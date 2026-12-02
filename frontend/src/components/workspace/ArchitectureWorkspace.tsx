@@ -130,7 +130,7 @@ const SHOW_CHECK_MARKS = false;
 
 // What the editor needs from a project. A system breakdown supplies the same fields without a
 // saved project behind them.
-export type WorkspaceProject = Pick<Project, "id" | "title" | "nodes" | "edges" | "mode" | "learnSkipped" | "customTechnologies">;
+export type WorkspaceProject = Pick<Project, "id" | "title" | "nodes" | "edges" | "mode" | "learnSkipped" | "customTechnologies" | "about">;
 
 // A system breakdown's Challenge: the same editor in Challenge mode, outside any project.
 // Nothing goes to the project store or the server's project records; the breakdown keeps the
@@ -408,6 +408,8 @@ function Workspace({ project, breakdown }: { project: WorkspaceProject; breakdow
   const [dismissedFailure, setDismissedFailure] = useState<string | null>(null);
   const failureNoticeKey = activeStep && shownFailedIds.has(activeStep.nodeId) ? `${runStartedAt}:${activeStep.nodeId}` : null;
   const [archieQuestion, setArchieQuestion] = useState<{ key: number; text: string; failureNodeId?: string; stressRecovery?: boolean } | null>(null);
+  // What Archie is told the project is: its name and, for an import, the repository.
+  const archieProject = useMemo(() => ({ title: project.title, ...(project.about ? { about: project.about } : {}) }), [project.title, project.about]);
   const askArchieAbout = useCallback((text: string, failureNodeId?: string) => {
     setArchieQuestion((previous) => ({ key: (previous?.key ?? 0) + 1, text, failureNodeId, stressRecovery: canRunDesign }));
     inspector.askArchie();
@@ -938,6 +940,7 @@ function Workspace({ project, breakdown }: { project: WorkspaceProject; breakdow
                     onClearSelection={clearCanvasSelection}
                     onApply={replaceGraph}
                     customTechnologies={project.customTechnologies}
+                    project={archieProject}
                     asked={archieQuestion}
                     guidance={mode === "challenge" ? (
                       <ChallengeCard

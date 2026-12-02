@@ -26,6 +26,7 @@ type WorkspaceInspectorProps = {
   onClearSelection: () => void;
   onApply: ComponentProps<typeof ArchitectPanel>["onApply"];
   customTechnologies?: readonly CustomTechnology[];
+  project?: ComponentProps<typeof ArchitectPanel>["project"];
   guidance: ReactNode;
   // The design check, shown inside Archie's panel (see ArchitectPanel).
   review?: ReactNode;
@@ -166,7 +167,7 @@ export function SimulationControl({ projectId, panelHost, expanded, onToggle, ru
 
 export default function WorkspaceInspector({
   projectId,
-  nodes, controller, onClearSelection, onApply, customTechnologies,
+  nodes, controller, onClearSelection, onApply, customTechnologies, project,
   guidance,
   review, reviewDetail, asked,
 }: Omit<WorkspaceInspectorProps, "runs">) {
@@ -234,6 +235,7 @@ export default function WorkspaceInspector({
           onClose={closeArchie}
           onApply={onApply}
           customTechnologies={customTechnologies}
+          project={project}
           review={review}
           reviewDetail={reviewDetail}
           asked={asked}

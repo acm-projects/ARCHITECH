@@ -74,7 +74,7 @@ test("Groq config: needs a key, default model, sends OpenAI-format tools with be
   assert.equal(sent.model, DEFAULT_GROQ_MODEL);
   assert.equal(sent.stream, true);
   assert.equal(sent.max_completion_tokens, 100);
-  assert.equal(sent.reasoning_effort, "low", "gpt-oss keeps its reasoning short");
+  assert.equal(sent.reasoning_effort, "medium", "gpt-oss reasons enough to stay tied to the design");
   assert.deepEqual(sent.messages, [{ role: "system", content: "SYS" }, { role: "user", content: "q" }]);
   assert.deepEqual(sent.tools, [
     { type: "function", function: { name: "propose_changes", description: PROPOSE_CHANGES_TOOL.description, parameters: PROPOSE_CHANGES_TOOL.input_schema } },

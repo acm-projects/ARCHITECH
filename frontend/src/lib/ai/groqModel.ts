@@ -109,9 +109,10 @@ export function groqModelFromEnv(
         model,
         stream: true,
         max_completion_tokens: maxTokens,
-        // gpt-oss reasons before answering, and that counts toward max_completion_tokens: keep it
-        // short so the budget goes to the answer. (Its reasoning arrives separately and is not shown.)
-        ...(model.startsWith("openai/gpt-oss") ? { reasoning_effort: "low" } : {}),
+        // gpt-oss reasons before answering. Medium effort is what keeps its answers tied to the
+        // design's real components and numbers; that reasoning counts toward max_completion_tokens,
+        // which MAX_REPLY_TOKENS leaves room for. (It arrives separately and is not shown.)
+        ...(model.startsWith("openai/gpt-oss") ? { reasoning_effort: "medium" } : {}),
         messages: [
           {
             role: "system",
