@@ -33,6 +33,19 @@ export function simulationSteps(nodes: readonly FlowNode[], edges: readonly Flow
 export function flowDuration(stepCount: number): number {
   return 1000 + (stepCount > 1 ? 2000 : 0) + Math.max(0, stepCount - 2) * 3000;
 }
+// When a step starts, and how long it shows, on the same clock as flowStepAt.
+function stepStartMs(index: number): number {
+  if (index <= 0) return 0;
+  if (index === 1) return 1000;
+  return 3000 + (index - 2) * 3000;
+}
+function stepLengthMs(index: number): number {
+  return index <= 0 ? 1000 : index === 1 ? 2000 : 3000;
+}
+// A failing step first plays like a working one, for half its usual time, then turns red.
+export function failureRevealMs(index: number): number {
+  return stepStartMs(index) + stepLengthMs(index) / 2;
+}
 export function flowStepAt(stepCount: number, elapsedMs: number): number {
   if (stepCount === 0) return -1;
   if (stepCount === 1) return 0;
