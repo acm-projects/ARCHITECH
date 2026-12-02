@@ -42,6 +42,7 @@ test("overview questions get an overview; specific ones a direct answer", () => 
   for (const question of [
     "what is this system?", "What's this?", "what is kutt", "Explain the architecture", "walk me through the design",
     "How does this work?", "what does this app do", "Can you describe the system?", "give me an overview",
+    "what am I looking at?", "what im looking at", "What are we looking at here",
   ]) assert.equal(answerKind(question), "overview", question);
   for (const question of ["why is the server slow?", "how can I make this scale?", "add a cache", "What is the p95 latency?", undefined]) {
     assert.equal(answerKind(question), "specific", String(question));
@@ -69,7 +70,9 @@ test("the overview prompt for Kutt carries the format, the project and the numbe
   assert.match(prompt, /name every component on the canvas exactly once/);
   assert.match(prompt, /never copy its facts or numbers/);
   assert.match(prompt, /such as SQLite does not run as several instances/);
-  assert.match(prompt, /Do not propose changes when the user only asks what the system is/);
+  assert.match(prompt, /analyzing the system, not changing it/);
+  assert.ok(!prompt.includes("propose_changes tool"), "an overview is never offered the fix tool");
+  assert.match(prompt, /Name the risk only: no fix/);
   assert.equal(blockOf(prompt, "project").repositoryDescription, "Free Modern URL Shortener.");
   assert.ok(blockOf(prompt, "evaluation").metrics.monthlyCostUsd > 0);
   // A boxed selection is about that part, never an overview of the whole system.
@@ -135,4 +138,28 @@ test("about is validated, saved with the project, and survives the compose revie
   const read = designFromCompose(yaml);
   assert.ok(read.ok);
   if (read.ok) assert.deepEqual(read.graph.about, kutt().about);
+});
+
+test("an overview never comes back with a fix to apply, even when the model names or proposes one", async () => {
+  const parsed = validateChatRequest({ graph: kutt(), messages: [{ role: "user", content: "what am I looking at?" }] });
+  assert.ok(parsed.ok);
+  if (!parsed.ok) return;
+  let tools: unknown[] = [];
+  const model: ChatModel = async function* (input) {
+    tools = input.tools;
+    yield { type: "text", text: "Watch: the single Server gates everything; run a second one behind a load balancer." };
+    yield { type: "tool", name: "propose_changes", input: { title: "Add a server", reason: "r", changes: [{ op: "update_component", id: "server", settings: { replicas: 2 } }] } };
+  };
+  const events = [];
+  for await (const event of runArchitectChat({ request: parsed.value, level: "Beginner", model })) events.push(event);
+  assert.deepEqual(tools, []);
+  assert.deepEqual(events.map((event) => event.type), ["text", "done"]);
+
+  // A specific question still gets the fix the answer names.
+  const asked = validateChatRequest({ graph: kutt(), messages: [{ role: "user", content: "why is the server a risk?" }] });
+  assert.ok(asked.ok);
+  if (!asked.ok) return;
+  const specific = [];
+  for await (const event of runArchitectChat({ request: asked.value, level: "Beginner", model })) specific.push(event.type);
+  assert.ok(specific.includes("suggestion"));
 });
