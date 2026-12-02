@@ -9,10 +9,12 @@ import { isValidProjectId, payloadToStoredProject, validateProjectInput } from "
 import { projectStore, type Project } from "../projects/projectStore";
 import ImportReview from "./ImportReview";
 
-export default function GitRepositoryPicker({ onBack, onBusyChange, onImported }: {
+export default function GitRepositoryPicker({ onBack, onBusyChange, onImported, onReviewChange }: {
   onBack: () => void;
   onImported: (project: Project) => void;
   onBusyChange: (busy: boolean) => void;
+  // Tells the dialog when the review step is showing, so it can retitle and widen itself.
+  onReviewChange?: (reviewing: boolean) => void;
 }) {
   const [repos, setRepos] = useState<Repository[]>([]);
   const [page, setPage] = useState(1);
@@ -28,6 +30,10 @@ export default function GitRepositoryPicker({ onBack, onBusyChange, onImported }
   const [attempt, setAttempt] = useState(0);
   // The repository as ARCHITECH's compose file, shown for review before the design is created.
   const [review, setReview] = useState<{ title: string; yaml: string } | null>(null);
+  const reviewing = review !== null;
+  useEffect(() => {
+    onReviewChange?.(reviewing);
+  }, [reviewing, onReviewChange]);
 
   useEffect(() => {
     const controller = new AbortController();
