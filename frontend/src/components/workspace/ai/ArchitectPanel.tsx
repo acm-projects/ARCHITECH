@@ -8,6 +8,7 @@ import { useOnSelectionChange, useReactFlow, useStore } from "@xyflow/react";
 import { ArrowDown, MessageSquarePlus, Send, Square, X } from "lucide-react";
 
 import type { MetricsSnapshot, SuggestionEvent } from "../../../lib/ai/architectChat";
+import { demoFailureSuggestion } from "../../../lib/ai/demoFailure";
 import { applyChanges } from "../../../lib/ai/changes";
 import {
   askArchitect,
@@ -17,13 +18,13 @@ import {
   usageLabel,
   type UsageInfo,
 } from "../../../lib/ai/chatClient";
-import { buildChatHistory, validateConversation, type SavedTurn } from "../../../lib/ai/conversation";
+import { buildChatHistory, validateConversation, withoutDemoFailures, type SavedTurn } from "../../../lib/ai/conversation";
 import type { CustomTechnology } from "../../../lib/projects/customTechnologies";
 import { graphFromCanvas } from "../../../lib/projects/projectPayload";
 import { DesignTrafficContext } from "../DesignTrafficContext";
 import { ArchieEnabledContext } from "../ArchieContext";
 import type { ArchitectureFlowNode } from "../nodes/ArchitectureNode";
-import Panel, { PanelAction, PanelActions, PanelDelta, PanelGroup, PanelLink, PanelRow, PanelText } from "../panel/Panel";
+import Panel, { PanelAction, PanelActions, PanelDelta, PanelGroup, PanelRow, PanelText } from "../panel/Panel";
 import { ArchiePortrait } from "./ArchiePanel";
 
 // The AI Architect: a chat docked to the right of the canvas. It sends the current design,
@@ -46,13 +47,15 @@ type AssistantTurn = {
   // Suggestion id -> "applied", or why it could not be applied.
   applied: Record<string, string>;
   at: number;
+  demo?: boolean;
 };
 type Turn = ({ id: number; role: "user"; text: string; focusCount: number } | AssistantTurn) & {
   // When the turn was asked. Restored turns come first.
   at: number;
+  demo?: boolean;
 };
 
-const STARTERS = ["What breaks first as traffic grows?", "How can I make this more reliable?", "How can I make this cheaper?"];
+const STARTERS = ["What does this system do?", "Why is cache needed?", "How does a request move through this system?"];
 // Short enough to read whole in the panel's width.
 const FOCUS_STARTERS = ["Explain this part of the system", "What goes in and out of this part?", "Bottleneck or single point of failure?"];
 
@@ -61,6 +64,7 @@ const components = (count: number) => `${count} component${count === 1 ? "" : "s
 // Saved form: finished turns only, without the panel's ids.
 function toSaved(turns: readonly Turn[]): SavedTurn[] {
   return turns.flatMap((turn): SavedTurn[] => {
+    if (turn.demo) return [];
     if (turn.role === "user") return [{ role: "user", text: turn.text, focusCount: turn.focusCount }];
     if (!turn.done) return [];
     const { text, suggestions, notes, applied, error } = turn;
@@ -140,7 +144,7 @@ function SuggestionCard({ suggestion, status, onApply, streaming }: {
         <PanelText role="status">Added to your design · undo with Ctrl/Cmd+Z</PanelText>
       ) : (
         <PanelActions>
-          <PanelAction variant="primary" onClick={onApply} disabled={streaming}>Apply change</PanelAction>
+          <PanelAction variant="primary" onClick={onApply} disabled={streaming}>{suggestion.id === "demo-api-fix" ? "Apply fixes" : "Apply change"}</PanelAction>
         </PanelActions>
       )}
       {status && status !== "applied" && <PanelText role="alert" tone="danger">{status}</PanelText>}
@@ -188,7 +192,7 @@ export default function ArchitectPanel({
   review?: ReactNode;
   reviewDetail?: boolean;
   // A question handed over from elsewhere (a design check finding), asked once per new key.
-  asked?: { key: number; text: string } | null;
+  asked?: { key: number; text: string; failureNodeId?: string } | null;
   // The conversation is saved with this project and restored when the panel opens.
   // Null outside a saved project (a system breakdown): the conversation lasts as long as the page.
   projectId: string | null;
@@ -243,8 +247,9 @@ export default function ArchitectPanel({
       if (controller.signal.aborted) return;
       const parsed = raw ? validateConversation({ turns: raw }) : null;
       if (parsed?.ok) {
-        lastSaved.current = JSON.stringify(parsed.value);
-        setTurns((current) => (current.length === 0 ? fromSaved(parsed.value, () => nextId.current++) : current));
+        const saved = withoutDemoFailures(parsed.value);
+        lastSaved.current = JSON.stringify(saved);
+        setTurns((current) => (current.length === 0 ? fromSaved(saved, () => nextId.current++) : current));
       }
       setRestored(true);
     });
@@ -343,12 +348,28 @@ export default function ArchitectPanel({
     updateAssistant(turnId, (turn) => ({ ...turn, applied: { ...turn.applied, [suggestion.id]: "applied" } }));
   };
 
+  // Returning through the normal button dismisses the temporary failure explanation.
+  useEffect(() => {
+    if (!asked) setTurns(current => current.some(turn => turn.demo) ? current.filter(turn => !turn.demo) : current);
+  }, [asked]);
+
   // A question handed over from the design check is asked once, when Archie is free.
   const lastAsked = useRef(0);
   useEffect(() => {
-    if (!asked || asked.key === lastAsked.current || busy || !restored) return;
+    if (!asked || asked.key === lastAsked.current || busy || (!restored && !asked.failureNodeId)) return;
     lastAsked.current = asked.key;
-    void ask(asked.text);
+    if (!asked.failureNodeId) { void ask(asked.text); return; }
+    const graph = graphFromCanvas(getNodes(), getEdges(), customTechnologies ? [...customTechnologies] : undefined);
+    const answer = demoFailureSuggestion(graph, traffic, asked.failureNodeId);
+    const at = Date.now();
+    setTurns(all => [...all,
+      { id: nextId.current++, role: "user", text: asked.text, focusCount: 0, at, demo: true },
+      { id: nextId.current++, role: "assistant", text: answer.ok
+        ? "The API server is receiving more requests than it can handle. Requests back up here, so they cannot reliably reach the database or cache. Add replicas to share the load; the estimates below show the effect and the extra cost."
+        : answer.error,
+        suggestions: answer.ok ? [answer.event] : [], notes: [], applied: {}, done: true, at, demo: true },
+    ]);
+    toEnd();
   });
 
   const scope = focusedName ?? components(focus.length);
@@ -391,11 +412,13 @@ export default function ArchitectPanel({
         }}
       >
         {turns.length === 0 && (
-          <PanelGroup title={scoped ? `Ask about ${scope}` : "Ask about the whole design"} meta={scoped ? clearScope : undefined}>
-            {(scoped ? FOCUS_STARTERS : STARTERS).map((question) => (
-              <PanelLink key={question} item label={question} title={question} onClick={() => void ask(question)} />
-            ))}
-          </PanelGroup>
+          <div className="axp-archie-welcome">
+            <span className="axp-archie-welcome-face"><ArchiePortrait /></span>
+            <div>
+              <strong>Explore your design with Archie</strong>
+              <p>Ask how your components work together, or choose a question below.</p>
+            </div>
+          </div>
         )}
         {turns.map((turn) =>
           turn.role === "user" ? (
@@ -430,6 +453,14 @@ export default function ArchitectPanel({
           </button>
         )}
       </div>
+      {turns.length === 0 && !reviewDetail && (
+        <div className="axp-suggested-questions" role="group" aria-label="Suggested questions">
+          {scoped && <div className="axp-suggestion-scope"><span>Ask about {scope}</span>{clearScope}</div>}
+          {(scoped ? FOCUS_STARTERS : STARTERS).map((question) => (
+            <button key={question} type="button" className="axp-suggestion-button" disabled={busy} onClick={() => void ask(question)}>{question}</button>
+          ))}
+        </div>
+      )}
       {scoped && turns.length > 0 && !reviewDetail && (
         <div className="axp-compose-scope"><PanelGroup title={`About ${scope}`} meta={clearScope} /></div>
       )}

@@ -206,3 +206,7 @@ export const netflixProgress = walkthrough.progress;
 export const netflixScene = walkthrough.scene;
 export const netflixStepQuery = walkthrough.stepQuery;
 export { walkthrough as NETFLIX_WALKTHROUGH };
+
+// Kept for the standalone walkthrough guide.
+export type NetflixProgress = import("./walkthrough").BreakdownProgress;
+export type NetflixNavigation = import("./walkthrough").BreakdownNavigation;
