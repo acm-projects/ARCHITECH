@@ -221,7 +221,18 @@ export default function ArchitectPanel({
   useEffect(() => {
     if (following.current) list.current?.scrollTo({ top: list.current.scrollHeight });
   }, [turns]);
-  useEffect(() => () => abort.current?.abort(), []);
+  // Closing the panel stops an answer in progress. Development mounts a new panel twice (Strict
+  // Mode), and a question handed over as the panel opens (Learn more) is already being answered by
+  // then, so the stop waits a tick and only happens if the panel really went away.
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      const pending = abort.current;
+      setTimeout(() => { if (!mounted.current) pending?.abort(); }, 0);
+    };
+  }, []);
 
   // Restore the saved conversation once, then save after each finished answer or applied
   // suggestion (only when something changed).
