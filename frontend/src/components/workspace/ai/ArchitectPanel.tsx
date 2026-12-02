@@ -22,7 +22,8 @@ import {
 import { buildChatHistory, validateConversation, withoutDemoFailures, type SavedTurn } from "../../../lib/ai/conversation";
 import type { CustomTechnology } from "../../../lib/projects/customTechnologies";
 import type { ProjectAbout } from "../../../lib/projects/projectAbout";
-import { graphFromCanvas } from "../../../lib/projects/projectPayload";
+import { graphFromCanvas, type GraphDocument } from "../../../lib/projects/projectPayload";
+import { sanitizeTraffic } from "../../../lib/architecture/evaluation/traffic";
 import { DesignTrafficContext } from "../DesignTrafficContext";
 import { ArchieEnabledContext } from "../ArchieContext";
 import type { ArchitectureFlowNode } from "../nodes/ArchitectureNode";
@@ -147,12 +148,28 @@ function SuggestionCard({ suggestion, status, onApply, streaming }: {
         <PanelText role="status">Added to your design · undo with Ctrl/Cmd+Z</PanelText>
       ) : (
         <PanelActions>
-          <PanelAction variant="primary" onClick={onApply} disabled={streaming}>{suggestion.id === "demo-load-balancer-fix" ? "Apply Fix" : suggestion.id === "demo-api-fix" ? "Apply fixes" : "Apply change"}</PanelAction>
+          <PanelAction variant="primary" onClick={onApply} disabled={streaming}>Apply change</PanelAction>
         </PanelActions>
       )}
       {status && status !== "applied" && <PanelText role="alert" tone="danger">{status}</PanelText>}
     </PanelGroup>
   );
+}
+
+// Learn more's answer, in the same voice as Archie's other answers: what is wrong, with the
+// design's own numbers, and what the suggested change does to them. The change's reason stays on
+// its card, so it is not repeated here.
+function failureExplanation(graph: GraphDocument, traffic: unknown, nodeId: string, event: SuggestionEvent): string {
+  const name = graph.nodes.find((node) => node.id === nodeId)?.data.label ?? "This component";
+  const { before, after } = event.preview;
+  const rps = (value: number | null) => (value === null ? "any load" : `${Math.round(value).toLocaleString("en-US")} req/s`);
+  const ms = (value: number) => `${Math.round(value).toLocaleString("en-US")} ms`;
+  const requested = sanitizeTraffic(traffic).traffic.requestsPerSecond;
+  const problem = `${name} is overloaded: ${rps(requested)} arrive, but it can handle about ${rps(before.capacityRps)}, so requests queue up and p95 latency climbs to ${ms(before.p95LatencyMs)}.`;
+  const fix = event.id === "demo-load-balancer-fix"
+    ? `Put a load balancer in front of it and add a second API server. Together they handle ${rps(after.capacityRps)}, and p95 latency drops to ${ms(after.p95LatencyMs)}.`
+    : `${event.title}: capacity goes to ${rps(after.capacityRps)} and p95 latency to ${ms(after.p95LatencyMs)}.`;
+  return `${problem} ${fix}`;
 }
 
 const NOT_CONFIGURED = "The AI Architect isn't set up on this server yet (it needs an API key).";
@@ -373,15 +390,19 @@ export default function ArchitectPanel({
     setBusy(true);
     const controller = new AbortController();
     abort.current = controller;
-    void waitFor(thinkingTime(), controller.signal)
-      .then(() => updateAssistant(answerId, (turn) => ({
-        ...turn,
-        text: answer.ok
-          ? `The API server is receiving more requests than it can handle. Requests back up here before they reach the database or cache. ${answer.event.reason}`
-          : answer.error,
-        suggestions: answer.ok ? [answer.event] : [],
-        done: true,
-      })))
+    // The reply then arrives the way a real answer does: streamed in, with the fix card after it.
+    const text = answer.ok ? failureExplanation(graph, traffic, asked.failureNodeId, answer.event) : answer.error;
+    const words = text.split(/(?<= )/);
+    void (async () => {
+      await waitFor(thinkingTime(), controller.signal);
+      for (let shown = 0; shown < words.length;) {
+        shown = Math.min(words.length, shown + 3);
+        const partial = words.slice(0, shown).join("");
+        updateAssistant(answerId, (turn) => ({ ...turn, text: partial }));
+        await waitFor(45, controller.signal);
+      }
+      updateAssistant(answerId, (turn) => ({ ...turn, suggestions: answer.ok ? [answer.event] : [], done: true }));
+    })()
       .catch(() => updateAssistant(answerId, (turn) => ({ ...turn, notes: [...turn.notes, "Stopped."], done: true })))
       .finally(() => {
         setBusy(false);
