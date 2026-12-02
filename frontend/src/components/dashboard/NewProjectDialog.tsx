@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 
 import { projectRoute } from "../../lib/routes";
-import { ArchieIcon } from "../auth/OnboardingArchie";
+import { STARTING_POINTS } from "../../lib/startingPoints";
+import { OnboardingArchie, useArchieEyes } from "../auth/OnboardingArchie";
 import type { Project } from "../projects/projectStore";
 import GitRepositoryPicker from "./GitRepositoryPicker";
 
@@ -35,6 +36,9 @@ export default function NewProjectDialog({
   const [reviewing, setReviewing] = useState(false);
   const [isNavigating, startNavigation] = useTransition();
   const busy = isOpening || isImporting || isNavigating;
+  // The same two cards as onboarding step 2; Archie's eyes follow the mouse while they're shown.
+  const choicesRef = useRef<HTMLDivElement>(null);
+  useArchieEyes(choicesRef, step === "start");
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -90,15 +94,22 @@ export default function NewProjectDialog({
         />
       )}
       {step === "start" && (
-        <div className="ax-new-project-options" aria-busy={busy}>
-          <button type="button" onClick={onStart} disabled={busy}>
-            <span className="ax-new-project-icon" data-art="archie"><ArchieIcon src="/onboarding/scratch.svg" size={34} /></span>
-            Start new space
-          </button>
-          <button type="button" onClick={() => setStep("git")} disabled={busy}>
-            <span className="ax-new-project-icon" data-art="archie"><ArchieIcon src="/onboarding/github.svg" size={34} /></span>
-            Connect with Git
-          </button>
+        <div ref={choicesRef} className="ax-new-project-choices" aria-busy={busy}>
+          {STARTING_POINTS.map(option => (
+            <button
+              key={option.value}
+              type="button"
+              className="ax-new-project-choice"
+              onClick={option.value === "scratch" ? onStart : () => setStep("git")}
+              disabled={busy}
+            >
+              <OnboardingArchie src={option.image} />
+              <span className="ax-new-project-choice-copy">
+                <span className="ax-new-project-choice-title">{option.title}</span>
+                <span className="ax-new-project-choice-description">{option.description}</span>
+              </span>
+            </button>
+          ))}
         </div>
       )}
       {(isOpening || isNavigating) && <p role="status" className="mt-3 text-xs text-neutral-500">Opening workspace…</p>}

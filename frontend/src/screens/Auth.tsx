@@ -7,6 +7,7 @@ import "../components/auth/auth-introduction.css";
 import { Icon, Logo, StatusMessage } from "../components/ui";
 import { OnboardingArchie, useArchieEyes } from "../components/auth/OnboardingArchie";
 import { isValidAuthEmail, normalizeAuthEmail } from "../lib/authEmail";
+import { STARTING_POINTS, type StartingPoint } from "../lib/startingPoints";
 
 // "Beginner", "Intermediate", "Advanced" experience levels
 import type { ExperienceLevel } from "../types";
@@ -315,17 +316,6 @@ const EXPERIENCE_OPTIONS: ReadonlyArray<{
   { level: "Advanced", image: "/onboarding/advanced.svg", description: "I'm comfortable with system design and want more challenging scenarios." },
 ];
 
-// Step 2 offers the same kind of choice as step 1: where the first design comes from.
-type StartingPoint = "github" | "scratch";
-const STARTING_POINTS: Array<{
-  value: StartingPoint;
-  title: string;
-  image: string;
-  description: string;
-}> = [
-  { value: "github", title: "Import from GitHub", image: "/onboarding/github.svg", description: "Pick a repository and map its services and dependencies onto the canvas." },
-  { value: "scratch", title: "Start from scratch", image: "/onboarding/scratch.svg", description: "Begin with an empty canvas and add each component yourself." },
-];
 
 /* BACKEND INTEGRATION:
    The selected experience level is saved to the authenticated user's profile

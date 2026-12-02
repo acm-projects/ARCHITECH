@@ -6,6 +6,7 @@ import { nextEntryStep, type EntryEvent, type EntryResult, type EntryStep } from
 import { HOME_ROUTE } from "../src/lib/routes.ts";
 import { isValidAuthEmail, normalizeAuthEmail } from "../src/lib/authEmail.ts";
 import { EXPERIENCE_LEVELS, isExperienceLevel } from "../src/lib/experienceLevel.ts";
+import { STARTING_POINTS } from "../src/lib/startingPoints.ts";
 
 const read = (path: string) => readFileSync(path, "utf8");
 
@@ -105,11 +106,19 @@ test("onboarding cannot be skipped by anything but finishing it", () => {
   assert.match(entry, /needsOnboarding \|\| step === "onboarding"/);
 });
 
+test("New project shows onboarding's two starting-point cards and routes each one", () => {
+  const dialog = read("src/components/dashboard/NewProjectDialog.tsx");
+  assert.match(dialog, /STARTING_POINTS\.map/);
+  assert.match(dialog, /option\.value === "scratch" \? onStart : \(\) => setStep\("git"\)/);
+  assert.match(dialog, /useArchieEyes\(choicesRef, step === "start"\)/);
+});
+
 test("onboarding keeps its two questions and its experience levels", () => {
   const auth = read("src/screens/Auth.tsx");
   assert.match(auth, /Step \$\{step\} of 2/);
   for (const level of ["Beginner", "Intermediate", "Advanced"]) assert.match(auth, new RegExp(level));
-  assert.match(auth, /Start from scratch/);
+  assert.match(auth, /STARTING_POINTS\.map/);
+  assert.deepEqual(STARTING_POINTS.map(option => option.title), ["Import from GitHub", "Start from scratch"]);
   assert.match(auth, /Connect GitHub/);
   assert.match(auth, /onClick=\{continueToGitHub\}/);
   assert.match(auth, /fetch\("\/api\/users\/me"/);
