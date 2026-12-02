@@ -44,13 +44,14 @@ test('each simulation node is shown for two seconds', async () => {
   assert.equal(flowDuration(1), 2000);
 });
 
-test('playback finishes after the last success or failed step has been shown for two seconds', async () => {
+test('playback finishes after the last step, or as soon as a failing step turns red', async () => {
   const { flowPlaybackAt } = await import('../src/lib/architecture/evaluation/simulationSteps.ts');
   const steps = [{ nodeId: "client" }, { nodeId: "api" }, { nodeId: "db" }];
   assert.deepEqual(flowPlaybackAt(steps, new Set(), 5999), { index: 2, finished: false });
   assert.deepEqual(flowPlaybackAt(steps, new Set(), 6000), { index: 2, finished: true });
-  assert.deepEqual(flowPlaybackAt(steps, new Set(["api"]), 3999), { index: 1, finished: false });
-  assert.deepEqual(flowPlaybackAt(steps, new Set(["api"]), 4000), { index: 1, finished: true });
+  assert.deepEqual(flowPlaybackAt(steps, new Set(["api"]), 2999), { index: 1, finished: false });
+  // Failing at the second step ends when it turns red: half of a full 6 s run.
+  assert.deepEqual(flowPlaybackAt(steps, new Set(["api"]), 3000), { index: 1, finished: true });
   assert.deepEqual(flowPlaybackAt(steps, new Set(["api"]), 9000), { index: 1, finished: true });
 });
 
@@ -79,14 +80,15 @@ test('only outgoing connections from the active overloaded component are marked 
   assert.equal(flowEdgeState({id:'other',source:'db'}, step, failed), undefined);
 });
 
-test('a failing step plays for half its usual time before it turns red, before playback finishes', () => {
+test('a failing step plays for half its usual time, turns red, and the run ends there', () => {
   // The second step shows from 2s to 4s, so its overload appears at 3s.
   assert.equal(failureRevealMs(0), 1000);
   assert.equal(failureRevealMs(1), 3000);
   assert.equal(failureRevealMs(2), 5000);
   assert.equal(flowStepAt(4, failureRevealMs(1)), 1);
   const steps = [{ nodeId: "client" }, { nodeId: "api" }, { nodeId: "db" }];
-  assert.deepEqual(flowPlaybackAt(steps, new Set(["api"]), failureRevealMs(1)), { index: 1, finished: false });
+  assert.deepEqual(flowPlaybackAt(steps, new Set(["api"]), failureRevealMs(1) - 1), { index: 1, finished: false });
+  assert.deepEqual(flowPlaybackAt(steps, new Set(["api"]), failureRevealMs(1)), { index: 1, finished: true });
 });
 
 test('failover playback skips the offline API and reaches the shared database through the surviving API', () => {

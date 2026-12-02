@@ -56,8 +56,12 @@ export function flowIndexWithFailure(steps: readonly { nodeId: string }[], faile
 
 export function flowPlaybackAt(steps: readonly { nodeId: string }[], failedIds: ReadonlySet<string>, elapsedMs: number) {
   const index = flowIndexWithFailure(steps, failedIds, flowStepAt(steps.length, elapsedMs));
-  const terminal = index === steps.length - 1 || (index >= 0 && failedIds.has(steps[index].nodeId));
-  return { index, finished: terminal && elapsedMs >= flowDuration(index + 1) };
+  const failed = index >= 0 && failedIds.has(steps[index].nodeId);
+  const terminal = index === steps.length - 1 || failed;
+  // A run that fails ends the moment the overloaded component turns red, so it is visibly
+  // shorter than a run that gets through: failing at the second step takes half the time.
+  const end = failed ? failureRevealMs(index) : flowDuration(index + 1);
+  return { index, finished: terminal && elapsedMs >= end };
 }
 
 export function flowEdgeState(
