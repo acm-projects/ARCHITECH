@@ -86,13 +86,13 @@ export default function NewProjectDialog({
       )}
       {step === "start" && (
         <div className="ax-new-project-options" aria-busy={busy}>
-          <button type="button" onClick={() => setStep("git")} disabled={busy}>
-            <span className="ax-new-project-icon"><FolderGit2 size={18} aria-hidden="true" /></span>
-            Connect with Git
-          </button>
           <button type="button" onClick={onStart} disabled={busy}>
             <span className="ax-new-project-icon"><Workflow size={18} aria-hidden="true" /></span>
             Start new space
+          </button>
+          <button type="button" onClick={() => setStep("git")} disabled={busy}>
+            <span className="ax-new-project-icon"><FolderGit2 size={18} aria-hidden="true" /></span>
+            Connect with Git
           </button>
         </div>
       )}
