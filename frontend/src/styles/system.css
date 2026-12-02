@@ -917,6 +917,11 @@ pre { font-family: var(--font-mono); }
   border-color: var(--ax-dark-line-strong);
 }
 
+/* Breakdowns keep their brand color on hover, as in light mode. */
+.ax-dark-app .ax-breakdown-catalog > .ax-dashboard-project-card:is(:hover, :focus-within) {
+  border-color: var(--breakdown-accent);
+}
+
 
 .ax-dark-app .ax-dashboard-section-title { color: #ffffff; }
 
