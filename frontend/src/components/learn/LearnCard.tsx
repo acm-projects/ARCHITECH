@@ -1,10 +1,10 @@
 import Image from "next/image";
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { Check } from "lucide-react";
 
 import { FREE_PLAY_BODY, FREE_PLAY_TITLE, type ConnectionFeedback, type Lesson } from "./lessons";
 import type { LessonStatus } from "./useLessonEngine";
-import { ArchieMessage } from "../workspace/ai/ArchieConversation";
+import { ArchieMessage, ArchieThinking, thinkingTime } from "../workspace/ai/ArchieConversation";
 import "../workspace/ai/ai-panel.css";
 import ComponentGlyph from "../workspace/ComponentGlyph";
 import Panel, { PanelAction, PanelActions, PanelReveal, PanelText } from "../workspace/panel/Panel";
@@ -63,6 +63,17 @@ function DialogueText({ text }: { text: string }) {
       </>}
     </span>
   </>;
+}
+
+// Archie thinks before each message, with the same animation as his real AI answers, so the
+// lesson reads like the chat. Keyed by the message, so every new message thinks again.
+function ThinkingFirst({ children }: { children: ReactNode }) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setReady(true), thinkingTime());
+    return () => window.clearTimeout(timer);
+  }, []);
+  return ready ? <>{children}</> : <ArchieThinking />;
 }
 
 // The components a lesson adds, in the order it adds them.
@@ -164,12 +175,14 @@ export default function LearnCard({
               </div>
             )}
             <div key={`${step.id}-${status}`} className="axl-message" data-nod={succeeded || freePlay || undefined}>
-              <ArchieMessage role="assistant" showSpeaker={false}>
-                <p>
-                  <span className="sr-only">Archie: </span>
-                  <DialogueText key={message} text={message} />
-                </p>
-              </ArchieMessage>
+              <ThinkingFirst key={message}>
+                <ArchieMessage role="assistant" showSpeaker={false}>
+                  <p>
+                    <span className="sr-only">Archie: </span>
+                    <DialogueText key={message} text={message} />
+                  </p>
+                </ArchieMessage>
+              </ThinkingFirst>
             </div>
 
             {guided && (

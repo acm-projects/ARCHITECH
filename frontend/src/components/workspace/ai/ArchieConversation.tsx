@@ -66,3 +66,21 @@ export function ArchieStarters({ questions, onAsk, dismissedQuestions = [] }: {
   );
 }
 
+// Archie takes a moment before answering, like the simulation does: long enough to read as
+// thought, short enough not to wait on. Random, so it does not feel mechanical.
+const THINKING_MS = { min: 1_200, max: 2_200 } as const;
+export const thinkingTime = () => Math.round(THINKING_MS.min + Math.random() * (THINKING_MS.max - THINKING_MS.min));
+
+// While Archie works out an answer: his face bobbing and three dots, the state in words for
+// screen readers. Still under reduced motion.
+export function ArchieThinking() {
+  return (
+    <div className="axp-thinking" role="status" aria-label="Archie is thinking">
+      <span className="axp-thinking-face"><ArchiePortrait /></span>
+      <span className="axp-thinking-text">
+        Archie is thinking
+        <span className="axp-dots" aria-hidden="true"><i /><i /><i /></span>
+      </span>
+    </div>
+  );
+}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { simulationClassName, simulationSteps } from '../src/lib/architecture/evaluation/simulationSteps.ts';
+import { failureRevealMs, flowStepAt, simulationClassName, simulationSteps } from '../src/lib/architecture/evaluation/simulationSteps.ts';
 
 test('the current run replaces flow colors carried over from canvas edits', () => {
   assert.equal(simulationClassName('custom ax-flow-failed', 'active'), 'custom ax-flow-active');
@@ -50,4 +50,13 @@ test('only outgoing connections from the active overloaded component are marked 
   assert.equal(flowEdgeState({id:'to-cache',source:'api'}, step, failed), 'failed');
   assert.equal(flowEdgeState({id:'incoming',source:'client'}, step, failed), 'active');
   assert.equal(flowEdgeState({id:'other',source:'db'}, step, failed), undefined);
+});
+
+test('a failing step plays for half its usual time before it turns red', () => {
+  // The second step normally shows from 1s to 3s, so its overload appears at 2s.
+  assert.equal(failureRevealMs(1), 2000);
+  assert.equal(flowStepAt(4, failureRevealMs(1)), 1);
+  // Later steps show for 3s each.
+  assert.equal(failureRevealMs(2), 4500);
+  assert.equal(failureRevealMs(0), 500);
 });
