@@ -190,3 +190,15 @@ test("a reply cached before overviews dropped fixes is not reused, and never sho
 
   for (const question of ["what am i seeing", "So what is it I'm looking at here?"]) assert.equal(answerKind(question), "overview", question);
 });
+
+test("Learn more's question gets a short incident answer that says what the system does and offers a fix", async () => {
+  const { asksForFixes, promptAnswerKind } = await import("../src/lib/ai/architectPrompt.ts");
+  const question = "The simulation stopped at Kutt because it is overloaded. Explain why and how I can fix it.";
+  assert.equal(answerKind(question), "incident");
+  assert.equal(asksForFixes(question), true);
+  // A selected component does not turn it into a plain specific answer.
+  assert.equal(promptAnswerKind(question, ["kutt"]), "incident");
+  // Ordinary questions are unchanged.
+  assert.equal(answerKind("What does this system do?"), "overview");
+  assert.equal(answerKind("Why is the API slow?"), "specific");
+});
