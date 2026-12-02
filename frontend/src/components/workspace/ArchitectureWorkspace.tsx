@@ -1,6 +1,6 @@
 "use client";
 
-import { failedFlowNodeIds, failureRevealMs, flowEdgeState, flowIndexWithFailure, flowStepAt, simulationClassName, simulationSteps, type SimulationStep } from "../../lib/architecture/evaluation/simulationSteps";
+import { failedFlowNodeIds, failureRevealMs, flowEdgeState, flowPlaybackAt, flowStepAt, simulationClassName, simulationSteps, type SimulationStep } from "../../lib/architecture/evaluation/simulationSteps";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { GraduationCap, TriangleAlert } from "lucide-react";
@@ -320,9 +320,11 @@ function Workspace({ project, breakdown }: { project: WorkspaceProject; breakdow
   const [flowSteps, setFlowSteps] = useState<SimulationStep[]>([]);
   const [flowIndex, setFlowIndex] = useState(-1);
   const failedIds = useMemo(() => failedFlowNodeIds(!activeRuns.view.isStale && !activeRuns.view.isRunning ? activeRuns.state.current?.evaluation.bottlenecks ?? [] : []), [activeRuns.state.current, activeRuns.view.isStale, activeRuns.view.isRunning]);
-  const failedIdsRef = useRef(failedIds);
-  failedIdsRef.current = failedIds;
+  const playbackResult = useRef({ failedIds, running: activeRuns.view.isRunning });
+  playbackResult.current = { failedIds, running: activeRuns.view.isRunning };
   const simulation = activeRuns.simulation;
+  const [finishedSimulation, setFinishedSimulation] = useState<typeof simulation>(null);
+  const showLiveMetrics = simulation !== null && simulation === finishedSimulation;
   const runStartedAt = simulation?.startedAt;
   // The overload is kept off the canvas until the run has played up to it (failureRevealMs).
   const [failureShownAt, setFailureShownAt] = useState<number | null>(null);
@@ -333,21 +335,19 @@ function Workspace({ project, breakdown }: { project: WorkspaceProject; breakdow
       setFlowIndex(-1);
       return;
     }
-    const steps = simulationSteps(nodes, edges);
+    const steps = simulationSteps(nodes, edges, simulation.failover?.offlineServerId);
     setFlowSteps(steps);
     setFlowIndex(flowStepAt(steps.length, 0));
-    const { startedAt, durationMs, recovery } = simulation;
+    const { startedAt, recovery } = simulation;
     const timer = window.setInterval(() => {
+      const { failedIds, running } = playbackResult.current;
       const elapsed = Date.now() - startedAt;
-      const index = flowIndexWithFailure(steps, failedIdsRef.current, flowStepAt(steps.length, elapsed));
-      if (index >= 0 && failedIdsRef.current.has(steps[index].nodeId)) {
-        setFlowIndex(index);
-        if (elapsed >= failureRevealMs(index)) {
-          setFailureShownAt(startedAt);
-          window.clearInterval(timer);
-        }
-      } else if (elapsed >= durationMs) {
-        setFlowIndex(recovery ? steps.length : -1);
+      const { index, finished } = flowPlaybackAt(steps, failedIds, elapsed);
+      const failed = index >= 0 && failedIds.has(steps[index].nodeId);
+      if (failed && elapsed >= failureRevealMs(index)) setFailureShownAt(startedAt);
+      if (finished && !running) {
+        setFlowIndex(failed ? index : recovery ? steps.length : -1);
+        setFinishedSimulation(simulation);
         window.clearInterval(timer);
       } else setFlowIndex(index);
     }, 100);
@@ -359,26 +359,28 @@ function Workspace({ project, breakdown }: { project: WorkspaceProject; breakdow
   // What the canvas and panels treat as overloaded: nothing, until the run reaches the overload.
   const shownFailedIds = useMemo(() => !simulation || failureShown ? failedIds : new Set<string>(), [simulation, failureShown, failedIds]);
   const visitedSteps = useMemo(
-    () => simulation?.recovery && flowIndex >= 0
+    () => simulation?.cumulative && flowIndex >= 0
       ? flowSteps.slice(0, flowIndex + 1)
       : activeStep ? [activeStep] : [],
     [simulation, flowIndex, flowSteps, activeStep],
   );
   const showFlow = simulation !== null;
   const visitedNodeIds = useMemo(() => new Set(visitedSteps.map(step => step.nodeId)), [visitedSteps]);
+  const failover = simulation?.failover;
+  const offlineServerId = failover && visitedNodeIds.has(failover.balancerId) ? failover.offlineServerId : undefined;
   const displayNodes = useMemo(() => {
     return nodes.map(node => {
-      const state = showFlow && visitedNodeIds.has(node.id)
-        ? (shownFailedIds.has(node.id) ? "failed" : "active")
+      const offline = node.id === offlineServerId;
+      const state = offline ? "offline"
+        : showFlow && visitedNodeIds.has(node.id) ? (shownFailedIds.has(node.id) ? "failed" : "active")
         : undefined;
       return { ...node, className: simulationClassName(node.className, state) };
     });
-  }, [nodes, showFlow, visitedNodeIds, shownFailedIds]);
+  }, [nodes, showFlow, visitedNodeIds, shownFailedIds, offlineServerId]);
   const displayEdges = useMemo(() => {
     return edges.map(edge => {
-      const traversed = simulation?.recovery && visitedNodeIds.has(edge.source) && visitedNodeIds.has(edge.target);
       const state = showFlow
-        ? flowEdgeState(edge, activeStep, shownFailedIds) ?? (traversed ? "active" : undefined)
+        ? flowEdgeState(edge, activeStep, shownFailedIds, simulation?.cumulative ? visitedNodeIds : undefined)
         : undefined;
       return { ...edge, className: simulationClassName(edge.className, state) };
     });
@@ -405,11 +407,11 @@ function Workspace({ project, breakdown }: { project: WorkspaceProject; breakdow
   // A design check finding handed to Archie as a question.
   const [dismissedFailure, setDismissedFailure] = useState<string | null>(null);
   const failureNoticeKey = activeStep && shownFailedIds.has(activeStep.nodeId) ? `${runStartedAt}:${activeStep.nodeId}` : null;
-  const [archieQuestion, setArchieQuestion] = useState<{ key: number; text: string; failureNodeId?: string } | null>(null);
+  const [archieQuestion, setArchieQuestion] = useState<{ key: number; text: string; failureNodeId?: string; stressRecovery?: boolean } | null>(null);
   const askArchieAbout = useCallback((text: string, failureNodeId?: string) => {
-    setArchieQuestion((previous) => ({ key: (previous?.key ?? 0) + 1, text, failureNodeId }));
+    setArchieQuestion((previous) => ({ key: (previous?.key ?? 0) + 1, text, failureNodeId, stressRecovery: canRunDesign }));
     inspector.askArchie();
-  }, [inspector]);
+  }, [inspector, canRunDesign]);
   // Problems marked on the canvas. A mark hands its problem to Archie as a question.
   const liveFindings = live.result?.evaluation.findings;
   const designCheck = useDesignCheck({
@@ -789,14 +791,14 @@ function Workspace({ project, breakdown }: { project: WorkspaceProject; breakdow
             onBeforeRun={nodes.length > 1 ? alignDesign : undefined}
             expanded={inspector.section === "run"}
             onToggle={() => inspector.toggleSection("run")}
-            live={
+            live={showLiveMetrics && (
               <LiveEstimates
                 result={live.result}
                 changes={live.changes}
                 requestsPerSecond={activeRuns.traffic.requestsPerSecond}
                 componentName={(id) => nodes.find((node) => node.id === id)?.data.label ?? id}
               />
-            }
+            )}
           />}
           onAutoAlign={nodes.length > 1 ? alignDesign : undefined}
           menuHost={menuHost}

@@ -33,7 +33,7 @@ const round = (value: number, digits = 0) => {
 // Evaluates an architecture against a load. Pure and deterministic: the same graph and
 // traffic always give the same result, nothing is read or changed outside the arguments,
 // and the result is plain data. The graph is described by component types, connections
-// and properties only: names and positions never matter.
+// and properties. The opt-in 10× demo also uses vertical position to select the offline server.
 //
 // The input and result are serializable on purpose, so this call can later be answered
 // by a server instead without changing what consumes it.
