@@ -43,8 +43,10 @@ test("overview questions get an overview; specific ones a direct answer", () => 
     "what is this system?", "What's this?", "what is kutt", "Explain the architecture", "walk me through the design",
     "How does this work?", "what does this app do", "Can you describe the system?", "give me an overview",
     "what am I looking at?", "what im looking at", "What are we looking at here",
+    "whats this", "wat is this", "what is going on here", "whats happening", "what?", "summary pls", "how does it all work", "hey what's this thing",
   ]) assert.equal(answerKind(question), "overview", question);
-  for (const question of ["why is the server slow?", "how can I make this scale?", "add a cache", "What is the p95 latency?", undefined]) {
+  // A problem or a change gets a direct answer (and a fix), however it is worded.
+  for (const question of ["why is the server slow?", "how can I make this scale?", "add a cache", "What is the p95 latency?", "what's wrong with this system?", "what should i fix", undefined]) {
     assert.equal(answerKind(question), "specific", String(question));
   }
 });
@@ -162,4 +164,29 @@ test("an overview never comes back with a fix to apply, even when the model name
   const specific = [];
   for await (const event of runArchitectChat({ request: asked.value, level: "Beginner", model })) specific.push(event.type);
   assert.ok(specific.includes("suggestion"));
+});
+
+test("a reply cached before overviews dropped fixes is not reused, and never shows its fix", async () => {
+  const { allowedEvents } = await import("../src/lib/ai/architectChat.ts");
+  const parsed = validateChatRequest({ graph: kutt(), messages: [{ role: "user", content: "whats this im looking at" }] });
+  assert.ok(parsed.ok);
+  if (!parsed.ok) return;
+  const cached = [
+    { type: "text", text: "Watch: run a second one behind a load balancer." },
+    { type: "suggestion", id: "t1", title: "Add a second Server", reason: "", changes: [], preview: {} },
+    { type: "done" },
+  ] as never[];
+  async function* replay() { for (const event of cached) yield event; }
+  const shown: string[] = [];
+  for await (const event of allowedEvents(parsed.value, replay())) shown.push((event as { type: string }).type);
+  assert.deepEqual(shown, ["text", "done"]);
+
+  const asked = validateChatRequest({ graph: kutt(), messages: [{ role: "user", content: "how do I scale the server?" }] });
+  assert.ok(asked.ok);
+  if (!asked.ok) return;
+  const kept: string[] = [];
+  for await (const event of allowedEvents(asked.value, replay())) kept.push((event as { type: string }).type);
+  assert.deepEqual(kept, ["text", "suggestion", "done"]);
+
+  for (const question of ["what am i seeing", "So what is it I'm looking at here?"]) assert.equal(answerKind(question), "overview", question);
 });

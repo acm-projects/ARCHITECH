@@ -189,19 +189,29 @@ export function describeProject(graph: GraphDocument, title?: string) {
 // Which kind of answer a question needs. "What is this system?" needs an overview; "why is the
 // API slow?" needs one direct, specific answer. Decided here, so the model is told, not left to guess.
 export type AnswerKind = "overview" | "specific";
+// Generous on purpose: however someone types "what am I looking at", it is an overview. "what",
+// "wat", "whats", "what's" and "what is" all count.
+const WHAT = String.raw`\bw?h?at(?:'?s|\s+is|\s+are|\s+does)?\b`;
 const OVERVIEW_QUESTION = new RegExp(
   [
-    String.raw`\bwhat(?:'s|s| is| are| does)\b.*\b(?:this|the|my|our)\s+(?:system|app|application|design|architecture|project|setup|stack|diagram|canvas|repo|repository)\b`,
-    String.raw`\bwhat\s+(?:does|do)\s+(?:this|it|the\s+(?:system|app|design))\s+do\b`,
-    String.raw`\b(?:explain|describe|summari[sz]e|overview|walk\s+me\s+through|break\s+(?:it\s+)?down|tell\s+me\s+about)\b`,
-    String.raw`\bhow\s+does\s+(?:this|it|the\s+(?:system|app|design|architecture))\s+work\b`,
-    String.raw`^\s*what(?:'s|s| is)\s+(?:this|it|kutt)\s*\??\s*$`,
-    String.raw`\bwhat\s+(?:am\s+i|are\s+we|i'?m|we'?re)\s+looking\s+at\b`,
+    String.raw`${WHAT}.*\b(?:looking\s+at|seeing|going\s+on|happening|showing)\b`,
+    String.raw`${WHAT}\s+(?:all\s+)?(?:this|that|it|here|these|those|kutt)\b`,
+    String.raw`${WHAT}.*\b(?:this|the|my|our|your)\s+(?:system|app|application|design|architecture|project|setup|stack|diagram|canvas|repo|repository|thing|service|site|website|codebase|code)\b`,
+    String.raw`${WHAT}\s+(?:does|do)\s+(?:this|it|that|the\s+\w+)\s+do\b`,
+    String.raw`\b(?:explain|describe|summari[sz]e|summary|overview|walk\s+(?:me\s+|us\s+)?through|break\s+(?:it\s+|this\s+)?down|tell\s+me\s+about|eli5)\b`,
+    String.raw`\bhow\s+(?:does|do)\s+(?:this|it|that|these|everything|the\s+\w+)\s+(?:all\s+)?(?:work|fit|connect)\b`,
+    String.raw`^\s*w?h?at(?:'?s)?\s*\?*\s*$`,
   ].join("|"),
   "i",
 );
+// Asking about a problem or a change wants a direct answer, and a fix if one helps, even when
+// worded like "what's wrong with this system?".
+const SPECIFIC_QUESTION = new RegExp(
+  String.raw`\b(?:why|fix|improve|scale|scaling|bottlenecks?|slow|slower|faster|cheaper|reduce|wrong|broken|break|fails?|failing|failure|risks?|risky|issues?|problems?|bugs?|should|add|remove|replace|optimi[sz]e|latency|p95|costs?|price|capacity|throughput|overload(?:ed)?|handle)\b`,
+  "i",
+);
 export function answerKind(question: string | undefined): AnswerKind {
-  return question && OVERVIEW_QUESTION.test(question) ? "overview" : "specific";
+  return question && OVERVIEW_QUESTION.test(question) && !SPECIFIC_QUESTION.test(question) ? "overview" : "specific";
 }
 
 // A boxed selection is always about that part, so it never gets a whole-system overview.

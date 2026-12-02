@@ -5,7 +5,7 @@ import { authOptions } from "../../auth/[...nextauth]/route";
 import { aiStore } from "@/lib/ai/aiStore";
 import { ModelBusyError } from "@/lib/ai/errors";
 import { chatModelFromEnv } from "@/lib/ai/model";
-import { runArchitectChat, validateChatRequest, type ChatEvent } from "@/lib/ai/architectChat";
+import { allowedEvents, runArchitectChat, validateChatRequest, type ChatEvent } from "@/lib/ai/architectChat";
 import {
   CACHE_TTL_MS,
   cacheKey,
@@ -77,7 +77,7 @@ export async function POST(request: Request) {
       cacheHit = true;
       await aiStore.recordCacheHit(userId);
       usage = await currentUsage(aiStore, userId, limits);
-      source = replay(cached);
+      source = allowedEvents(parsed.value, replay(cached));
     } else {
       const reserved = await reserveQuestion(aiStore, userId, limits);
       if (!reserved.decision.ok) {

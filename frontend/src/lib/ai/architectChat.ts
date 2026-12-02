@@ -191,6 +191,19 @@ export function prepareSuggestion(
   };
 }
 
+// "What is this system?" or "what am I looking at?" is analysis, not a request to change it:
+// no fix to apply comes back.
+export function offersFixes(request: ChatRequest): boolean {
+  return promptAnswerKind(request.messages.at(-1)?.content, request.focus?.nodeIds) === "specific";
+}
+
+// The reply as the user may see it: an answer that offers no fixes never carries one, wherever
+// it came from (the model, or a reply cached before that rule).
+export async function* allowedEvents(request: ChatRequest, events: AsyncIterable<ChatEvent>): AsyncIterable<ChatEvent> {
+  const fixes = offersFixes(request);
+  for await (const event of events) if (fixes || event.type !== "suggestion") yield event;
+}
+
 export function runArchitectChat(input: {
   request: ChatRequest;
   level: ExperienceLevel;
@@ -203,9 +216,8 @@ export function runArchitectChat(input: {
   const question = messages.at(-1)?.content;
   const system = buildArchitectSystemPrompt({ graph, evaluation, level: input.level, focus, title, question });
   const before = snapshot(evaluation);
-  // "What is this system?" is analysis, not a request to change it: no fix to apply comes back.
-  const offersFixes = promptAnswerKind(question, focus) === "specific";
-  const tools = offersFixes ? [PROPOSE_CHANGES_TOOL] : [];
+  const fixes = offersFixes(input.request);
+  const tools = fixes ? [PROPOSE_CHANGES_TOOL] : [];
   const stream = input.model({ system, messages, tools, maxTokens: MAX_REPLY_TOKENS, signal: input.signal });
 
   return (async function* () {
@@ -216,7 +228,7 @@ export function runArchitectChat(input: {
         answer += event.text ?? "";
         if (event.text) yield { type: "text", text: event.text };
       } else if (event.name === PROPOSE_CHANGES_TOOL.name) {
-        if (!offersFixes || suggestions >= MAX_SUGGESTIONS) continue;
+        if (!fixes || suggestions >= MAX_SUGGESTIONS) continue;
         const prepared = prepareSuggestion(event.input, graph, traffic, before, `s${suggestions + 1}`, focus);
         // A change that does not fit the design is left out quietly: the answer still stands, and
         // the fallback below can offer one that does.
@@ -228,7 +240,7 @@ export function runArchitectChat(input: {
     }
     // The answer named fixes but sent none to apply: build them from the design, so what Archie
     // recommends can still be applied with one click. Checked and previewed like any other.
-    if (offersFixes && suggestions === 0) {
+    if (fixes && suggestions === 0) {
       let made = 0;
       for (const suggestion of suggestionsFromText(answer, graph)) {
         if (made >= MAX_TEXT_SUGGESTIONS) break;
