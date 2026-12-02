@@ -3,7 +3,7 @@ import { asksForFix, bestFix, suggestionsFromText } from "./textSuggestions.ts";
 import { evaluateArchitecture } from "../architecture/evaluation/evaluate.ts";
 import { validateGraph, type GraphDocument } from "../projects/projectPayload.ts";
 import type { ExperienceLevel } from "../../types.ts";
-import { PROPOSE_CHANGES_TOOL, buildArchitectSystemPrompt, promptAnswerKind } from "./architectPrompt.ts";
+import { PROPOSE_CHANGES_TOOL, asksForFixes, buildArchitectSystemPrompt } from "./architectPrompt.ts";
 import { applyChanges, parseSuggestion, type Change } from "./changes.ts";
 
 // One turn of the AI Architect chat, independent of HTTP and of the AI provider (tested with a
@@ -192,9 +192,9 @@ export function prepareSuggestion(
 }
 
 // "What is this system?" or "what am I looking at?" is analysis, not a request to change it:
-// no fix to apply comes back.
+// no fix to apply comes back, also when part of the design is selected.
 export function offersFixes(request: ChatRequest): boolean {
-  return promptAnswerKind(request.messages.at(-1)?.content, request.focus?.nodeIds) === "specific";
+  return asksForFixes(request.messages.at(-1)?.content);
 }
 
 // The reply as the user may see it: an answer that offers no fixes never carries one, wherever
