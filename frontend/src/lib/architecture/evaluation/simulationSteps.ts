@@ -29,17 +29,24 @@ export function simulationSteps(nodes: readonly FlowNode[], edges: readonly Flow
   return steps;
 }
 
-const STEP_DURATION_MS = 2_000;
+// Each component lights up for 1.2 s, and a whole run never takes more than 4 s: a three-part
+// design plays in 3.6 s, and bigger designs give each component a shorter turn.
+const STEP_MAX_MS = 1_200;
+const RUN_MAX_MS = 4_000;
 
+export function stepDuration(stepCount: number): number {
+  return stepCount <= 0 ? STEP_MAX_MS : Math.min(STEP_MAX_MS, RUN_MAX_MS / stepCount);
+}
 export function flowDuration(stepCount: number): number {
-  return stepCount * STEP_DURATION_MS;
+  return stepCount * stepDuration(stepCount);
 }
 // A failing step first plays like a working one, for half its usual time, then turns red.
-export function failureRevealMs(index: number): number {
-  return Math.max(0, index) * STEP_DURATION_MS + STEP_DURATION_MS / 2;
+export function failureRevealMs(index: number, stepCount: number): number {
+  const step = stepDuration(stepCount);
+  return Math.max(0, index) * step + step / 2;
 }
 export function flowStepAt(stepCount: number, elapsedMs: number): number {
-  return Math.min(stepCount - 1, Math.floor(Math.max(0, elapsedMs) / STEP_DURATION_MS));
+  return Math.min(stepCount - 1, Math.floor(Math.max(0, elapsedMs) / stepDuration(stepCount)));
 }
 
 
@@ -60,7 +67,7 @@ export function flowPlaybackAt(steps: readonly { nodeId: string }[], failedIds: 
   const terminal = index === steps.length - 1 || failed;
   // A run that fails ends the moment the overloaded component turns red, so it is visibly
   // shorter than a run that gets through: failing at the second step takes half the time.
-  const end = failed ? failureRevealMs(index) : flowDuration(index + 1);
+  const end = failed ? failureRevealMs(index, steps.length) : (index + 1) * stepDuration(steps.length);
   return { index, finished: terminal && elapsedMs >= end };
 }
 

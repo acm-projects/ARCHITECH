@@ -31,27 +31,29 @@ test('simulation follows reachable directed connections without repeating cycles
   assert.deepEqual(simulationSteps(nodes, edges).map(s => [s.nodeId,s.edgeId]), [['client',null],['api','a'],['db','b']]);
 });
 
-test('each simulation node is shown for two seconds', async () => {
+test('each simulation node is shown for 1.2 seconds', async () => {
   const { flowStepAt, flowDuration } = await import('../src/lib/architecture/evaluation/simulationSteps.ts');
-  assert.equal(flowDuration(3), 6000);
+  assert.equal(flowDuration(3), 3600);
   assert.equal(flowStepAt(3, 0), 0);
-  assert.equal(flowStepAt(3, 1999), 0);
-  assert.equal(flowStepAt(3, 2000), 1);
-  assert.equal(flowStepAt(3, 3999), 1);
-  assert.equal(flowStepAt(3, 4000), 2);
-  assert.equal(flowStepAt(3, 5999), 2);
-  assert.equal(flowDuration(5), 10000);
-  assert.equal(flowDuration(1), 2000);
+  assert.equal(flowStepAt(3, 1199), 0);
+  assert.equal(flowStepAt(3, 1200), 1);
+  assert.equal(flowStepAt(3, 2399), 1);
+  assert.equal(flowStepAt(3, 2400), 2);
+  assert.equal(flowStepAt(3, 3599), 2);
+  // Five components share the 4 s cap.
+  assert.equal(flowDuration(5), 4000);
+  assert.equal(flowDuration(8), 4000);
+  assert.equal(flowDuration(1), 1200);
 });
 
 test('playback finishes after the last step, or as soon as a failing step turns red', async () => {
   const { flowPlaybackAt } = await import('../src/lib/architecture/evaluation/simulationSteps.ts');
   const steps = [{ nodeId: "client" }, { nodeId: "api" }, { nodeId: "db" }];
-  assert.deepEqual(flowPlaybackAt(steps, new Set(), 5999), { index: 2, finished: false });
-  assert.deepEqual(flowPlaybackAt(steps, new Set(), 6000), { index: 2, finished: true });
-  assert.deepEqual(flowPlaybackAt(steps, new Set(["api"]), 2999), { index: 1, finished: false });
-  // Failing at the second step ends when it turns red: half of a full 6 s run.
-  assert.deepEqual(flowPlaybackAt(steps, new Set(["api"]), 3000), { index: 1, finished: true });
+  assert.deepEqual(flowPlaybackAt(steps, new Set(), 3599), { index: 2, finished: false });
+  assert.deepEqual(flowPlaybackAt(steps, new Set(), 3600), { index: 2, finished: true });
+  assert.deepEqual(flowPlaybackAt(steps, new Set(["api"]), 1799), { index: 1, finished: false });
+  // Failing at the second step ends when it turns red: half of a full 3.6 s run.
+  assert.deepEqual(flowPlaybackAt(steps, new Set(["api"]), 1800), { index: 1, finished: true });
   assert.deepEqual(flowPlaybackAt(steps, new Set(["api"]), 9000), { index: 1, finished: true });
 });
 
@@ -81,14 +83,14 @@ test('only outgoing connections from the active overloaded component are marked 
 });
 
 test('a failing step plays for half its usual time, turns red, and the run ends there', () => {
-  // The second step shows from 2s to 4s, so its overload appears at 3s.
-  assert.equal(failureRevealMs(0), 1000);
-  assert.equal(failureRevealMs(1), 3000);
-  assert.equal(failureRevealMs(2), 5000);
-  assert.equal(flowStepAt(4, failureRevealMs(1)), 1);
+  // The second step shows from 1.2 s to 2.4 s, so its overload appears at 1.8 s.
+  assert.equal(failureRevealMs(0, 3), 600);
+  assert.equal(failureRevealMs(1, 3), 1800);
+  assert.equal(failureRevealMs(2, 3), 3000);
+  assert.equal(flowStepAt(4, failureRevealMs(1, 4)), 1);
   const steps = [{ nodeId: "client" }, { nodeId: "api" }, { nodeId: "db" }];
-  assert.deepEqual(flowPlaybackAt(steps, new Set(["api"]), failureRevealMs(1) - 1), { index: 1, finished: false });
-  assert.deepEqual(flowPlaybackAt(steps, new Set(["api"]), failureRevealMs(1)), { index: 1, finished: true });
+  assert.deepEqual(flowPlaybackAt(steps, new Set(["api"]), failureRevealMs(1, 3) - 1), { index: 1, finished: false });
+  assert.deepEqual(flowPlaybackAt(steps, new Set(["api"]), failureRevealMs(1, 3)), { index: 1, finished: true });
 });
 
 test('failover playback skips the offline API and reaches the shared database through the surviving API', () => {
