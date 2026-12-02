@@ -60,10 +60,10 @@ const COMPONENTS: readonly ComponentDefinition[] = [
     description: "A native iOS or Android application that calls backend APIs.",
   },
   {
-    type: "cdn",
+    type: "load-balancer",
     family: "infrastructure",
-    label: "CDN",
-    description: "Serves static content from edge locations close to the user.",
+    label: "Load Balancer",
+    description: "Distributes incoming traffic across multiple servers.",
   },
   {
     type: "dns",
@@ -93,10 +93,10 @@ const COMPONENTS: readonly ComponentDefinition[] = [
       "How clients call your services: REST, GraphQL, gRPC or WebSocket. Pick the protocol as its technology.",
   },
   {
-    type: "load-balancer",
+    type: "cdn",
     family: "infrastructure",
-    label: "Load Balancer",
-    description: "Distributes incoming traffic across multiple servers.",
+    label: "CDN",
+    description: "Serves static content from edge locations close to the user.",
   },
   {
     type: "database",
