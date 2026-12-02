@@ -9,7 +9,7 @@ import ComponentGlyph from "./ComponentGlyph";
 import ComponentInspector from "./ComponentInspector";
 import { COMPONENT_CATALOG, FAMILY_COLORS } from "./componentCatalog";
 import { usePanelCollapse } from "./PanelCollapse";
-import Panel, { PanelGroup, PanelHealth, PanelRow } from "./panel/Panel";
+import Panel, { isPanelBehind, PanelGroup, PanelHealth, PanelRow } from "./panel/Panel";
 import RunPanel from "./RunPanel";
 import { RunnableAppButton } from "./ExportButton";
 import HistoryPanel from "./history/HistoryPanel";
@@ -53,8 +53,15 @@ export function SimulationControl({ projectId, panelHost, expanded, onToggle, ru
 }) {
   const anchor = useRef<HTMLDivElement>(null);
   const runMenuId = useId();
+  const runMenuTrigger = useRef<HTMLButtonElement>(null);
   const [runMenuOpen, setRunMenuOpen] = useState(false);
+  const [runMenuReveal, setRunMenuReveal] = useState(0);
   const running = runs.view.isRunning;
+  // Live estimates wait for the step-by-step sequence: they appear once it has played through
+  // (the index leaves the steps: -1, or past the last step on a recovery run), or as soon as it
+  // reaches an overloaded component (a 10x run).
+  const activeStepId = flowIndex >= 0 ? flowSteps[flowIndex]?.nodeId : undefined;
+  const sequenceDone = !runs.simulation || activeStepId === undefined || failedIds.has(activeStepId);
   const editing = !runs.simulation && runs.view.hasResult;
   // A run that finished while its panel was closed (another panel took its place) waits here,
   // and the button says so until the panel is opened again.
@@ -86,22 +93,40 @@ export function SimulationControl({ projectId, panelHost, expanded, onToggle, ru
       {running ? <LoaderCircle size={15} aria-hidden="true" /> : <Play size={15} aria-hidden="true" />}
       {unseen ? "Results ready" : "Run"}
     </button>
-    {projectId && <button type="button" className="ax-run-options" aria-label="Run options"
-      popoverTarget={runMenuId} aria-haspopup="dialog" aria-expanded={runMenuOpen}>
+    {projectId && <button ref={runMenuTrigger} type="button" className="ax-run-options" aria-label="Run options"
+      aria-controls={runMenuId} aria-expanded={runMenuOpen}
+      onClick={() => {
+        // Open but behind another panel: the arrow brings it forward instead of closing it.
+        if (runMenuOpen && isPanelBehind("run-options")) setRunMenuReveal((count) => count + 1);
+        else setRunMenuOpen((open) => !open);
+      }}>
       <ChevronDown size={14} aria-hidden="true" />
     </button>}
-    <div id={runMenuId} popover="auto" role="dialog" aria-label="Run options"
-      className="ax-project-menu ax-run-menu"
-      onToggle={(event) => setRunMenuOpen(event.currentTarget.matches(":popover-open"))}>
-      <button type="button" className="ax-project-menu-item" aria-label="Run simulation"
-        aria-controls="ax-run-panel" aria-expanded={expanded}
-        popoverTarget={runMenuId} popoverTargetAction="hide"
-        disabled={runs.view.isRunning} onClick={() => { onBeforeRun?.(); onShowResults(runs.run); }}>
-        <Play size={15} aria-hidden="true" />
-        Run
-      </button>
-      {projectId && <RunnableAppButton projectId={projectId} onBeforeOpen={onBeforeOpen} onDone={() => document.getElementById(runMenuId)?.hidePopover()} />}
-    </div>
+    {/* Run options open as a right panel, the same way the Menu does. */}
+    {projectId && runMenuOpen && panelHost && createPortal(
+      <Panel
+        id={runMenuId}
+        toolKey="run-options"
+        revealKey={runMenuReveal}
+        icon={<Play size={17} aria-hidden="true" />}
+        title="Run"
+        closeLabel="Close run options"
+        onClose={() => {
+          if (document.getElementById(runMenuId)?.contains(document.activeElement)) runMenuTrigger.current?.focus();
+          setRunMenuOpen(false);
+        }}
+      >
+        <div className="ax-project-menu-body">
+          <button type="button" className="ax-project-menu-item" aria-controls="ax-run-panel" aria-expanded={expanded}
+            disabled={running} onClick={() => { setRunMenuOpen(false); onBeforeRun?.(); onShowResults(runs.run); }}>
+            <Play size={15} aria-hidden="true" />
+            <span>Run simulation<small>Sends traffic through the design on the canvas</small></span>
+          </button>
+          <RunnableAppButton projectId={projectId} onBeforeOpen={onBeforeOpen} onDone={() => setRunMenuOpen(false)} />
+        </div>
+      </Panel>,
+      panelHost,
+    )}
     {panelHost && createPortal(
       <Panel
         fill
@@ -128,7 +153,7 @@ export function SimulationControl({ projectId, panelHost, expanded, onToggle, ru
             onShowResults(() => runs.runAtRate(rate));
           }}
           onRun={() => onShowResults(runs.run)}
-          live={live} simulation={runs.simulation} flowSteps={flowSteps} flowIndex={flowIndex} failedIds={failedIds} />
+          live={sequenceDone ? live : undefined} simulation={runs.simulation} flowSteps={flowSteps} flowIndex={flowIndex} failedIds={failedIds} />
       </Panel>,
       panelHost,
     )}

@@ -26,6 +26,7 @@ import { ArchieEnabledContext } from "../ArchieContext";
 import type { ArchitectureFlowNode } from "../nodes/ArchitectureNode";
 import Panel, { PanelAction, PanelActions, PanelDelta, PanelGroup, PanelRow, PanelText } from "../panel/Panel";
 import { ArchiePortrait } from "./ArchiePanel";
+import { ArchieThinking, thinkingTime } from "./ArchieConversation";
 
 // The AI Architect: a chat docked to the right of the canvas. It sends the current design,
 // traffic and conversation to POST /api/ai/chat, shows the answer as it streams in, and shows
@@ -149,25 +150,6 @@ function SuggestionCard({ suggestion, status, onApply, streaming }: {
       )}
       {status && status !== "applied" && <PanelText role="alert" tone="danger">{status}</PanelText>}
     </PanelGroup>
-  );
-}
-
-// Archie takes a moment before answering, like the simulation does: long enough to read as
-// thought, short enough not to wait on. Random, so it does not feel mechanical.
-const THINKING_MS = { min: 1_200, max: 2_200 } as const;
-const thinkingTime = () => Math.round(THINKING_MS.min + Math.random() * (THINKING_MS.max - THINKING_MS.min));
-
-// While Archie works out an answer: his face bobbing and three dots, the state in words for
-// screen readers. Still under reduced motion.
-function ArchieThinking() {
-  return (
-    <div className="axp-thinking" role="status" aria-label="Archie is thinking">
-      <span className="axp-thinking-face"><ArchiePortrait /></span>
-      <span className="axp-thinking-text">
-        Archie is thinking
-        <span className="axp-dots" aria-hidden="true"><i /><i /><i /></span>
-      </span>
-    </div>
   );
 }
 
@@ -362,14 +344,32 @@ export default function ArchitectPanel({
     const graph = graphFromCanvas(getNodes(), getEdges(), customTechnologies ? [...customTechnologies] : undefined);
     const answer = demoFailureSuggestion(graph, traffic, asked.failureNodeId);
     const at = Date.now();
+    const answerId = nextId.current++;
+    // Archie thinks first, with the same animation as a real answer, so the reply does not
+    // arrive the instant Learn more is pressed.
     setTurns(all => [...all,
       { id: nextId.current++, role: "user", text: asked.text, focusCount: 0, at, demo: true },
-      { id: nextId.current++, role: "assistant", text: answer.ok
-        ? "The API server is receiving more requests than it can handle. Requests back up here, so they cannot reliably reach the database or cache. Add replicas to share the load; the estimates below show the effect and the extra cost."
-        : answer.error,
-        suggestions: answer.ok ? [answer.event] : [], notes: [], applied: {}, done: true, at, demo: true },
+      { id: answerId, role: "assistant", text: "", suggestions: [], notes: [], applied: {}, done: false, at, demo: true },
     ]);
     toEnd();
+    setBusy(true);
+    const controller = new AbortController();
+    abort.current = controller;
+    void waitFor(thinkingTime(), controller.signal)
+      .then(() => updateAssistant(answerId, (turn) => ({
+        ...turn,
+        text: answer.ok
+          ? "The API server is receiving more requests than it can handle. Requests back up here, so they cannot reliably reach the database or cache. Put a load balancer in front of it and add a second API server, so the two share the load; the estimates below show the effect and the extra cost."
+          : answer.error,
+        suggestions: answer.ok ? [answer.event] : [],
+        done: true,
+      })))
+      .catch(() => updateAssistant(answerId, (turn) => ({ ...turn, notes: [...turn.notes, "Stopped."], done: true })))
+      .finally(() => {
+        setBusy(false);
+        if (abort.current === controller) abort.current = null;
+        toEnd();
+      });
   });
 
   const scope = focusedName ?? components(focus.length);

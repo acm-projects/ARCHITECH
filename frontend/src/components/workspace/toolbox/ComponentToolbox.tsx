@@ -30,7 +30,8 @@ function AddRow({
 }: {
   data: ArchitectureNodeData;
   label: string;
-  title: string;
+  // A short tooltip; catalog rows have none, so hovering the list stays quiet.
+  title?: string;
   glyph: ArchitectureNodeData["type"];
   color: string;
   onAdd: (data: ArchitectureNodeData) => void;
@@ -187,7 +188,7 @@ export default function ComponentToolbox({
               <ul className="ax-component-options">
                 {group.components.map((component) => (
                   <li key={component.type}>
-                    <AddRow data={component} label={component.label} title={component.description}
+                    <AddRow data={component} label={component.label}
                       glyph={component.type} color={FAMILY_COLORS[component.family]} onAdd={onAdd} />
                   </li>
                 ))}

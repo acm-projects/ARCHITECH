@@ -38,13 +38,28 @@ export default function CanvasPanel({
   useEffect(() => () => {
     if (closeTimer.current !== null) clearTimeout(closeTimer.current);
   }, []);
+  // A hover flyout the user has clicked or dragged from stays open, so several components can
+  // be placed in a row; it closes on a click anywhere outside it (or Escape, or its close button).
+  const panelRef = useRef<HTMLElement>(null);
+  const [pinned, setPinned] = useState(false);
+  if (!open && pinned) setPinned(false);
+  useEffect(() => {
+    if (!hoverFlyout || !open || !pinned) return;
+    const closeOnOutside = (event: PointerEvent) => {
+      if (panelRef.current?.contains(event.target as Node)) return;
+      setPinned(false);
+      setOpen(false);
+    };
+    document.addEventListener("pointerdown", closeOnOutside, true);
+    return () => document.removeEventListener("pointerdown", closeOnOutside, true);
+  }, [hoverFlyout, open, pinned, setOpen]);
 
   return (
-    <aside className="ax-canvas-panel" data-side={side} data-wide={wide} aria-label={label}
+    <aside ref={panelRef} className="ax-canvas-panel" data-side={side} data-wide={wide} aria-label={label}
       data-hover-flyout={hoverFlyout || undefined}
       onPointerEnter={cancelClose}
       onPointerLeave={!hoverFlyout ? undefined : (event) => {
-        if (event.pointerType !== "mouse") return;
+        if (event.pointerType !== "mouse" || pinned) return;
         const panel = event.currentTarget;
         cancelClose();
         // Allow diagonal travel into the flyout without a flash of closed content.
@@ -54,6 +69,7 @@ export default function CanvasPanel({
         }, 150);
       }}
       onBlur={!hoverFlyout ? undefined : (event) => {
+        if (pinned) return;
         if (!event.currentTarget.contains(event.relatedTarget) && !event.currentTarget.matches(":hover")) setOpen(false);
       }}
       onKeyDown={(event) => {
@@ -80,7 +96,9 @@ export default function CanvasPanel({
       </div>
       {/* Keep content mounted when closed so search state survives reopening.
           The hidden attribute also removes those controls from keyboard navigation. */}
-      <div id={id} className="ax-panel-content" hidden={!open}>
+      <div id={id} className="ax-panel-content" hidden={!open}
+        onPointerDown={hoverFlyout ? () => setPinned(true) : undefined}
+        onDragStart={hoverFlyout ? () => setPinned(true) : undefined}>
         {children}
       </div>
     </aside>

@@ -32,8 +32,8 @@ function GoogleMark() {
 }
 
 const SOCIAL_PROVIDERS = [
-  { name: "GitHub", Mark: GitHubMark },
   { name: "Google", Mark: GoogleMark },
+  { name: "GitHub", Mark: GitHubMark },
 ] as const;
 
 /*App.tsx -> sends information/functions -> AuthPage

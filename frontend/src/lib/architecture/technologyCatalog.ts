@@ -342,6 +342,6 @@ export const TECHNOLOGY_CATALOG: readonly CatalogEntry[] = [
   t("auth", "fusionauth", "FusionAuth", "FusionAuth", "Self-hostable customer identity platform.", [3_000, 15, 50, 0.999], ["Free self-hosted community edition"], ["Advanced features paid"], { images: ["fusionauth-app"] }),
   t("auth", "zitadel", "ZITADEL", "ZITADEL", "Cloud-native identity platform in Go.", [3_000, 15, 50, 0.9995], ["Multi-tenant out of the box"], ["Younger ecosystem"], { images: ["zitadel"] }),
   t("auth", "better-auth", "Better Auth", null, "TypeScript authentication library running in your app.", [4_000, 8, 0, 0.999], ["Runs inside your app; free"], ["You maintain it"], { npm: ["better-auth"] }),
-  t("auth", "passport-jwt", "Passport.js / JWT (in-app)", null, "Authentication handled by your own server code.", [4_000, 5, 0, 0.999], ["No extra service"], ["Security is on you"]),
+  t("auth", "passport-jwt", "Passport.js / JWT (in-app)", null, "Authentication handled by your own server code.", [4_000, 5, 0, 0.999], ["No extra service"], ["Security is on you"], { npm: ["passport", "passport-jwt", "passport-local"] }),
   t("auth", "hashicorp-vault", "HashiCorp Vault", "HashiCorp", "Secrets management and identity-based access.", [3_000, 10, 100, 0.9995], ["Central secrets and dynamic credentials"], ["Complex to operate"], { images: ["vault"] }),
 ];
