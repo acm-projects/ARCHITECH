@@ -2,6 +2,7 @@ import { resolveImplementation } from "../componentLibrary.ts";
 import { actsAsOf } from "../customComponents.ts";
 import type { ArchitectureNodeType } from "../types.ts";
 import type { CustomTechnology } from "../../projects/customTechnologies.ts";
+import type { ProjectAbout } from "../../projects/projectAbout.ts";
 
 // Turns a design into a starter docker-compose.yml: the reverse of the GitHub import.
 // Data stores, caches, queues, search and load balancers become real images; API servers and
@@ -160,7 +161,7 @@ function componentLines(node: Node, indent: string, withId: boolean): string[] {
 }
 
 export function toDockerCompose(
-  design: { title: string; nodes: readonly Node[]; edges: readonly Edge[]; customTechnologies?: readonly CustomTechnology[] },
+  design: { title: string; nodes: readonly Node[]; edges: readonly Edge[]; customTechnologies?: readonly CustomTechnology[]; about?: ProjectAbout },
   generatedAt = new Date(),
 ): ComposeExport {
   const nodes = new Map(design.nodes.map((node) => [node.id, node]));
@@ -237,6 +238,10 @@ export function toDockerCompose(
     `  version: ${ARCHITECH_FORMAT_VERSION}`,
     `  title: ${value(design.title)}`,
   );
+  if (design.about) {
+    lines.push("  about:", `    repository: ${value(design.about.repository)}`);
+    if (design.about.description) lines.push(`    description: ${value(design.about.description)}`);
+  }
   const others = design.nodes.filter((node) => !plans.has(node.id));
   if (others.length > 0) {
     lines.push("  components:");

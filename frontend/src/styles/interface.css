@@ -6711,7 +6711,7 @@ body,
 /* Each breakdown wears its brand; hovering lifts the logo away to show the system behind it. */
 .ax-breakdown-topology,
 .ax-breakdown-brand { position: absolute; inset: 0; }
-.ax-breakdown-topology { padding: 10px; }
+.ax-breakdown-topology { padding: 6px 8px; }
 
 .ax-breakdown-brand {
   display: grid;
@@ -6747,12 +6747,12 @@ body,
 .ax-breakdown-topology .ax-topology-node:nth-of-type(3n + 2) { transition-delay: 120ms; }
 .ax-breakdown-topology .ax-topology-node:nth-of-type(3n) { transition-delay: 180ms; }
 
-@media (hover: hover) {
-  .ax-breakdown-catalog > .ax-dashboard-project-card:hover .ax-breakdown-brand { opacity: 0; }
-  .ax-breakdown-catalog > .ax-dashboard-project-card:hover .ax-breakdown-catalog-logo { transform: scale(1.14); }
-  .ax-breakdown-catalog > .ax-dashboard-project-card:hover .ax-topology-link { opacity: 1; }
-  .ax-breakdown-catalog > .ax-dashboard-project-card:hover .ax-topology-node { opacity: 1; transform: none; }
-}
+/* Any pointer that hovers reveals the canvas, including touchscreen laptops whose primary
+   pointer reports no hover; a tap on a touch screen opens the breakdown either way. */
+.ax-breakdown-catalog > .ax-dashboard-project-card:hover .ax-breakdown-brand { opacity: 0; }
+.ax-breakdown-catalog > .ax-dashboard-project-card:hover .ax-breakdown-catalog-logo { transform: scale(1.14); }
+.ax-breakdown-catalog > .ax-dashboard-project-card:hover .ax-topology-link { opacity: 1; }
+.ax-breakdown-catalog > .ax-dashboard-project-card:hover .ax-topology-node { opacity: 1; transform: none; }
 
 /* Both lines share one grid cell, so swapping them never moves the tile's name. */
 .ax-project-tile-info { display: inline-grid; justify-items: end; }
@@ -6782,7 +6782,7 @@ body,
   .ax-dashboard-projects .ax-dashboard-project-card:hover .ax-topology-node:nth-of-type(3n) { animation-delay: 160ms; }
 }
 
-/* Keyboard users get the same reveal; touch devices keep the logo. */
+/* Keyboard users get the same reveal. */
 .ax-breakdown-catalog > .ax-dashboard-project-card:focus-within .ax-breakdown-brand { opacity: 0; }
 .ax-breakdown-catalog > .ax-dashboard-project-card:focus-within .ax-topology-link { opacity: 1; }
 .ax-breakdown-catalog > .ax-dashboard-project-card:focus-within .ax-topology-node { opacity: 1; transform: none; }
@@ -6862,6 +6862,24 @@ body,
 .ax-import-notes { display: grid; gap: 4px; margin: 0; padding-left: 16px; list-style: disc; color: var(--color-muted); line-height: 1.5; }
 .ax-import-research { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--neutral-300); border-radius: var(--radius-control); }
 .ax-import-research > button { justify-self: start; padding: 6px 10px; border: 1px solid var(--neutral-300); border-radius: var(--radius-control); background: var(--neutral-0); }
+
+/* Review step: wide enough that compose lines fit without sideways scrolling. The file reads as
+   one pane, its name and what it describes in the header above the editor. */
+.ax-new-project-dialog[data-step="review"] { width: min(680px, calc(100vw - 32px)); }
+.ax-import-field { display: grid; gap: 6px; }
+.ax-import-file { display: grid; border: 1px solid var(--color-line); border-radius: var(--radius-control); overflow: hidden; }
+.ax-import-file:focus-within { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.ax-import-file-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; padding: 0 10px; border-bottom: 1px solid var(--color-line); background: var(--neutral-50); font: 12px var(--font-mono); }
+.ax-import-file-header label { color: var(--color-ink); font: inherit; }
+.ax-import-file-header span { color: var(--color-muted); white-space: nowrap; }
+.ax-import-file .ax-import-yaml { min-height: 300px; max-height: 50dvh; border: 0; border-radius: 0; background: var(--neutral-0); font-size: 12px; }
+.ax-import-file .ax-import-yaml:focus-visible { outline: none; }
+.ax-import-review .ax-import-hint { font-size: 13px; }
+.ax-import-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 2px; }
+.ax-import-back { min-height: 36px; padding: 0 14px; border: 1px solid var(--color-line); border-radius: var(--radius-action); background: var(--neutral-0); color: var(--color-ink); font-size: 14px; font-weight: 500; }
+@media (max-width: 480px) {
+  .ax-import-actions > button { flex: 1; }
+}
 
 
 .ax-challenge-intro { width: min(420px, calc(100vw - 32px)); padding: 28px; }

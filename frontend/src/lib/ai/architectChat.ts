@@ -15,6 +15,8 @@ import { applyChanges, parseSuggestion, type Change } from "./changes.ts";
 //   messages  The conversation so far, oldest first, ending with the user's new message.
 //   focus     Optional { nodeIds }: the part of the canvas the user boxed. The answer is about that
 //             part only, and suggestions must stay within it (or connect to it).
+//   title     Optional: the project's name, so Archie can say what the system is. An imported
+//             design also carries its repository and description (graph.about).
 //
 // The reply is a stream of events:
 //   { type: "text", text }                 part of the answer, in order
@@ -54,8 +56,10 @@ export type ChatEvent =
 
 export const MAX_MESSAGES = 4;
 export const MAX_MESSAGE_LENGTH = 4_000;
-// One sentence plus at most one proposed change.
-export const MAX_REPLY_TOKENS = 800;
+export const MAX_CHAT_TITLE_LENGTH = 120;
+// A short overview (at most ~5 lines) plus one proposed change, and the reasoning a model such as
+// gpt-oss does first, which counts toward the same budget.
+export const MAX_REPLY_TOKENS = 2_400;
 export const MAX_SUGGESTIONS = 2;
 // Fixes named only in the answer's words, turned into changes (textSuggestions.ts). An answer
 // can name a few at once ("a load balancer, a read replica and a cache"), each applied alone.
@@ -66,6 +70,7 @@ export type ChatRequest = {
   traffic?: Record<string, unknown>;
   messages: ChatMessage[];
   focus?: { nodeIds: string[] };
+  title?: string;
 };
 
 type Result<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -75,7 +80,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 export function validateChatRequest(raw: unknown): Result<ChatRequest> {
   if (!isRecord(raw)) return { ok: false, error: "The request body must be a JSON object." };
-  const unknownKey = Object.keys(raw).find((key) => !["graph", "traffic", "messages", "focus"].includes(key));
+  const unknownKey = Object.keys(raw).find((key) => !["graph", "traffic", "messages", "focus", "title"].includes(key));
   if (unknownKey) return { ok: false, error: `Unknown field "${unknownKey}".` };
   if (!Array.isArray(raw.messages) || raw.messages.length === 0) return { ok: false, error: "messages must be a non-empty array." };
   if (raw.messages.length > MAX_MESSAGES) {
@@ -98,6 +103,13 @@ export function validateChatRequest(raw: unknown): Result<ChatRequest> {
     return { ok: false, error: "The conversation must start and end with a user message." };
   }
   if (raw.traffic !== undefined && !isRecord(raw.traffic)) return { ok: false, error: "traffic must be an object when given." };
+  let title: string | undefined;
+  if (raw.title !== undefined) {
+    if (typeof raw.title !== "string" || !raw.title.trim() || raw.title.length > MAX_CHAT_TITLE_LENGTH) {
+      return { ok: false, error: `title must be 1-${MAX_CHAT_TITLE_LENGTH} characters.` };
+    }
+    title = raw.title.replace(/\s+/g, " ").trim();
+  }
   const graph = validateGraph(raw.graph);
   if (!graph.ok) return { ok: false, error: graph.error };
   let focus: string[] | undefined;
@@ -115,7 +127,13 @@ export function validateChatRequest(raw: unknown): Result<ChatRequest> {
   }
   return {
     ok: true,
-    value: { graph: graph.value, ...(raw.traffic ? { traffic: raw.traffic } : {}), messages, ...(focus ? { focus: { nodeIds: focus } } : {}) },
+    value: {
+      graph: graph.value,
+      ...(raw.traffic ? { traffic: raw.traffic } : {}),
+      messages,
+      ...(focus ? { focus: { nodeIds: focus } } : {}),
+      ...(title ? { title } : {}),
+    },
   };
 }
 
@@ -153,6 +171,7 @@ export function prepareSuggestion(
   before: MetricsSnapshot,
   id: string,
   focus?: string[],
+  evaluationOptions?: Parameters<typeof evaluateArchitecture>[1],
 ): { ok: true; event: SuggestionEvent } | { ok: false; error: string } {
   const parsed = parseSuggestion(raw);
   if (!parsed.ok) return parsed;
@@ -165,7 +184,7 @@ export function prepareSuggestion(
   const after = { schemaVersion: graph.schemaVersion, nodes: applied.nodes, edges: applied.edges };
   const valid = validateGraph(JSON.parse(JSON.stringify(after)));
   if (!valid.ok) return { ok: false, error: valid.error };
-  const evaluation = evaluateArchitecture({ graph: valid.value as never, traffic });
+  const evaluation = evaluateArchitecture({ graph: valid.value as never, traffic }, evaluationOptions);
   return {
     ok: true,
     event: { type: "suggestion", id, title: parsed.value.title, reason: parsed.value.reason, changes: parsed.value.changes, preview: { before, after: snapshot(evaluation) } },
@@ -178,10 +197,10 @@ export function runArchitectChat(input: {
   model: ChatModel;
   signal?: AbortSignal;
 }): AsyncIterable<ChatEvent> {
-  const { graph, traffic, messages } = input.request;
+  const { graph, traffic, messages, title } = input.request;
   const focus = input.request.focus?.nodeIds;
   const evaluation = evaluateArchitecture({ graph: graph as never, traffic });
-  const system = buildArchitectSystemPrompt({ graph, evaluation, level: input.level, focus });
+  const system = buildArchitectSystemPrompt({ graph, evaluation, level: input.level, focus, title, question: messages.at(-1)?.content });
   const before = snapshot(evaluation);
   const stream = input.model({ system, messages, tools: [PROPOSE_CHANGES_TOOL], maxTokens: MAX_REPLY_TOKENS, signal: input.signal });
 

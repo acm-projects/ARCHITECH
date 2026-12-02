@@ -26,6 +26,7 @@ import {
 } from "../architecture/nodeProperties.ts";
 import type { ArchitectureNodeType, NodeProperties } from "../architecture/types.ts";
 import { customTechnologiesProblem, type CustomTechnology } from "./customTechnologies.ts";
+import { aboutProblem, sanitizeAbout, type ProjectAbout } from "./projectAbout.ts";
 
 export const GRAPH_SCHEMA_VERSION = 1;
 const MAX_LABEL_LENGTH = 60;
@@ -63,6 +64,8 @@ export type GraphDocument = {
   edges: GraphEdgePayload[];
   // Optional: technologies from an imported repository the app does not model.
   customTechnologies?: CustomTechnology[];
+  // Optional: the repository an imported design came from, and its description.
+  about?: ProjectAbout;
 };
 
 export type ProjectPayload = {
@@ -92,6 +95,7 @@ export function graphFromCanvas(
   nodes: Project["nodes"],
   edges: Project["edges"],
   customTechnologies?: Project["customTechnologies"],
+  about?: Project["about"],
 ): GraphDocument {
   return {
     schemaVersion: GRAPH_SCHEMA_VERSION,
@@ -114,6 +118,7 @@ export function graphFromCanvas(
       ...(typeof edge.targetHandle === "string" ? { targetHandle: edge.targetHandle } : {}),
     })),
     ...(customTechnologies?.length ? { customTechnologies } : {}),
+    ...(about ? { about } : {}),
   };
 }
 
@@ -124,7 +129,7 @@ export function projectToPayload(project: Project): ProjectPayload {
     mode: project.mode,
     learnSkipped: project.learnSkipped ?? false,
     ...(project.source ? { source: project.source } : {}),
-    graph: graphFromCanvas(project.nodes, project.edges, project.customTechnologies),
+    graph: graphFromCanvas(project.nodes, project.edges, project.customTechnologies, project.about),
     createdAt: project.createdAt,
     updatedAt: project.updatedAt,
     lastOpenedAt: project.lastOpenedAt,
@@ -139,6 +144,7 @@ export function payloadToStoredProject(payload: ProjectPayload): Record<string, 
     nodes: payload.graph.nodes,
     edges: payload.graph.edges,
     ...(payload.graph.customTechnologies ? { customTechnologies: payload.graph.customTechnologies } : {}),
+    ...(payload.graph.about ? { about: payload.graph.about } : {}),
     mode: payload.mode,
     ...(payload.learnSkipped ? { learnSkipped: true } : {}),
     ...(payload.source ? { source: payload.source } : {}),
@@ -286,7 +292,7 @@ function checkEdge(
 export function validateGraph(raw: unknown): Validation<GraphDocument> {
   try {
     if (!isRecord(raw)) return fail("graph must be an object.");
-    onlyKeys(raw, ["schemaVersion", "nodes", "edges", "customTechnologies"], "graph");
+    onlyKeys(raw, ["schemaVersion", "nodes", "edges", "customTechnologies", "about"], "graph");
     // A graph saved before schemaVersion existed is version 1 (spec section 1).
     if (raw.schemaVersion !== undefined && raw.schemaVersion !== GRAPH_SCHEMA_VERSION) {
       fail(`graph.schemaVersion must be ${GRAPH_SCHEMA_VERSION}.`);
@@ -307,6 +313,11 @@ export function validateGraph(raw: unknown): Validation<GraphDocument> {
       const problem = customTechnologiesProblem(raw.customTechnologies, "graph.customTechnologies");
       if (problem) fail(problem);
     }
+    if (raw.about !== undefined) {
+      const problem = aboutProblem(raw.about, "graph.about");
+      if (problem) fail(problem);
+    }
+    const about = raw.about === undefined ? undefined : sanitizeAbout(raw.about);
     return {
       ok: true,
       value: {
@@ -316,6 +327,7 @@ export function validateGraph(raw: unknown): Validation<GraphDocument> {
         ...(Array.isArray(raw.customTechnologies) && raw.customTechnologies.length > 0
           ? { customTechnologies: raw.customTechnologies as CustomTechnology[] }
           : {}),
+        ...(about ? { about } : {}),
       },
     };
   } catch (error) {

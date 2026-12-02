@@ -124,16 +124,18 @@ export function createPruner(store: AiStore, everyMs = 60 * 60 * 1000) {
 // components and the layout (positions, edge ids) do not matter: the model
 // never sees them.
 export function cacheKey(input: { model: string; level: string; request: ChatRequest }): string {
-  const { graph, traffic, messages, focus } = input.request;
+  const { graph, traffic, messages, focus, title } = input.request;
   const nodes = [...graph.nodes]
     .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
     .map((node) => ({ id: node.id, data: node.data }));
   const edges = graph.edges.map((edge) => `${edge.source} -> ${edge.target}`).sort();
   const material = canonicalJson({
-    version: 2,
+    // 3: the reworked prompt (overview answers, project context); older answers are not reused.
+    version: 3,
     model: input.model,
     level: input.level,
-    graph: { schemaVersion: graph.schemaVersion, nodes, edges, customTechnologies: (graph as { customTechnologies?: unknown }).customTechnologies ?? null },
+    graph: { schemaVersion: graph.schemaVersion, nodes, edges, customTechnologies: graph.customTechnologies ?? null, about: graph.about ?? null },
+    title: title ?? null,
     traffic: traffic ?? null,
     messages,
     focus: focus ? [...focus.nodeIds].sort() : null,

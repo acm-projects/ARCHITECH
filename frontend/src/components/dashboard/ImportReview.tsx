@@ -15,6 +15,8 @@ import { MAX_TITLE_LENGTH } from "../projects/projectStore";
 
 type ResearchResult = { technology: string; finding: { actsAs: string; implementation?: string; similarTo?: string } | null; error?: string };
 
+const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
+
 const technologyName = (id: string | undefined) => (id ? (implementationById(id)?.name ?? id) : "");
 
 function describeResult(result: ResearchResult): string {
@@ -89,27 +91,36 @@ export default function ImportReview({
 
   return (
     <div className="ax-repository-picker ax-import-review" aria-busy={busy}>
-      <p>
-        This is your repository as a docker-compose file. Each service&apos;s <code>x-architech</code> says what ARCHITECH measures it as: change a
-        type, an <code>actsAs</code> role, a setting or a connection, then create the design.
-      </p>
-      <label htmlFor="import-title">Project name</label>
-      <input id="import-title" value={title} maxLength={MAX_TITLE_LENGTH} onChange={(event) => setTitle(event.target.value)} disabled={busy} />
-      <label htmlFor="import-yaml">docker-compose.yml</label>
-      <textarea
-        id="import-yaml"
-        className="ax-import-yaml"
-        value={yaml}
-        onChange={(event) => setYaml(event.target.value)}
-        spellCheck={false}
-        disabled={busy}
-        rows={16}
-      />
-      <p role="status" className={read.ok ? undefined : "ax-repository-error"}>
-        {read.ok
-          ? `${read.graph.nodes.length} components, ${read.graph.edges.length} connections.`
-          : read.error}
-      </p>
+      <div className="ax-import-field">
+        <label htmlFor="import-title">Project name</label>
+        <input id="import-title" value={title} maxLength={MAX_TITLE_LENGTH} onChange={(event) => setTitle(event.target.value)} disabled={busy} />
+      </div>
+      <div className="ax-import-file">
+        <div className="ax-import-file-header">
+          <label htmlFor="import-yaml">docker-compose.yml</label>
+          <span role="status" className={read.ok ? undefined : "ax-repository-error"}>
+            {read.ok ? `${count(read.graph.nodes.length, "component")} · ${count(read.graph.edges.length, "connection")}` : "Invalid file"}
+          </span>
+        </div>
+        <textarea
+          id="import-yaml"
+          className="ax-import-yaml"
+          value={yaml}
+          onChange={(event) => setYaml(event.target.value)}
+          spellCheck={false}
+          disabled={busy}
+          rows={16}
+          aria-describedby="import-yaml-hint"
+          aria-invalid={!read.ok || undefined}
+        />
+      </div>
+      {read.ok ? (
+        <p id="import-yaml-hint" className="ax-import-hint">
+          Each service&apos;s <code>x-architech</code> block sets the component type, <code>actsAs</code> role, settings and connections.
+        </p>
+      ) : (
+        <p id="import-yaml-hint" className="ax-repository-error">{read.error}</p>
+      )}
       {read.ok && read.warnings.length > 0 && (
         <ul className="ax-import-notes">
           {read.warnings.map((warning) => (
@@ -137,10 +148,12 @@ export default function ImportReview({
       )}
       {status && <p role="status">{status}</p>}
       {error && <p role="alert" className="ax-repository-error">{error}</p>}
-      <button type="button" className="ax-repository-import" disabled={busy || !read.ok} onClick={() => void create()}>
-        Create design
-      </button>
-      <button type="button" className="ax-repository-back" disabled={busy} onClick={onBack}>← Back</button>
+      <div className="ax-import-actions">
+        <button type="button" className="ax-import-back" disabled={busy} onClick={onBack}>Back</button>
+        <button type="button" className="ax-repository-import" disabled={busy || !read.ok} onClick={() => void create()}>
+          Create design
+        </button>
+      </div>
     </div>
   );
 }

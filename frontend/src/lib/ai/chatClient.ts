@@ -76,6 +76,8 @@ export async function askArchitect(input: {
   graph: GraphDocument;
   traffic: unknown;
   messages: ChatMessage[];
+  // The project's name, so Archie can say what the system is.
+  title?: string;
   // The components the user boxed on the canvas, if any.
   focus?: string[];
   signal: AbortSignal;
@@ -89,6 +91,7 @@ export async function askArchitect(input: {
       graph: input.graph,
       traffic: input.traffic,
       messages: input.messages,
+      ...(input.title?.trim() ? { title: input.title.trim() } : {}),
       ...(input.focus?.length ? { focus: { nodeIds: input.focus } } : {}),
     }),
     signal: input.signal,

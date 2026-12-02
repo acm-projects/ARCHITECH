@@ -582,7 +582,9 @@ test("Run owns traffic, metrics and reviews after Continue exploring", () => {
   const control = read("src/components/workspace/StressTestPanel.tsx");
   const runPanel = read("src/components/workspace/RunPanel.tsx");
   // Live estimates sit inside the Simulation panel, not in a panel of their own.
-  assert.match(workspace, /live=\{\s*<LiveEstimates/);
+  assert.match(workspace, /live=\{showLiveMetrics && \(\s*<LiveEstimates/);
+  assert.match(workspace, /const showLiveMetrics = simulation !== null && simulation === finishedSimulation/);
+  assert.match(workspace, /if \(finished && !running\) \{[\s\S]*?setFinishedSimulation\(simulation\)/);
   assert.doesNotMatch(workspace, /LiveEstimatesPanel|key: "live"/);
   assert.match(runPanel, /\{props\.live\}/);
   assert.match(workspace, /const showInspector = mode === "challenge" \|\| learn\.exploring/);

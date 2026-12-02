@@ -2,7 +2,7 @@ import type { NodeRole } from "../analysis.ts";
 import { createDirectedGraph, type GraphInput } from "../graph.ts";
 import { ASSUMPTIONS, configureNode, type NodeSimulationConfig } from "./capabilities.ts";
 import type { TrafficProfile } from "./traffic.ts";
-import { stressRecoveryPath } from "./stressRecovery.ts";
+import { stressDemoIngress, stressRecoveryPlan } from "./stressRecovery.ts";
 
 // Pushes the requested load through the graph and measures what each component sees.
 //
@@ -124,10 +124,14 @@ export function simulate(
   const graph = createDirectedGraph(input);
   const configs = new Map<string, NodeSimulationConfig>();
   const { down } = options;
-  const recoveryPath = options.stressRecovery ? stressRecoveryPath(input, traffic.requestsPerSecond) : undefined;
+  const recovery = options.stressRecovery ? stressRecoveryPlan(input, traffic.requestsPerSecond) : undefined;
+  const offlineServerId = recovery?.failover.offlineServerId;
+  const unbalancedServers = options.stressRecovery ? stressDemoIngress(input, traffic.requestsPerSecond).unbalancedServers : undefined;
   for (const [id, node] of graph.nodes) {
     const config = configureNode(node);
-    configs.set(id, down ? { ...config, availability: down.has(id) ? 0 : 1 } : config);
+    configs.set(id, down || id === offlineServerId
+      ? { ...config, availability: id === offlineServerId || down?.has(id) ? 0 : 1 }
+      : config);
   }
   const roleOf = (id: string): NodeRole => (configs.get(id) as NodeSimulationConfig).role;
 
@@ -154,6 +158,7 @@ export function simulate(
       state.set(id, 1);
       const kept: string[] = [];
       for (const target of graph.outgoing.get(id) ?? []) {
+        if (target === offlineServerId) continue;
         if (roleOf(target) === "entry") continue;
         if (state.get(target) !== 1) {
           kept.push(target);
@@ -400,7 +405,12 @@ export function simulate(
 
     let limitRps = Math.min(rpsLimit, connectionLimit);
     let utilization = Math.max(rpsUtilization, connectionUtilization);
-    if (recoveryPath?.has(id) && reachable && config.capacityPerInstance !== null) {
+    if (unbalancedServers?.has(id) && reachable && config.capacityPerInstance !== null) {
+      // Keep the demo's failure at the API tier, including older saved replicas.
+      limitRps = Math.min(limitRps, 2_500);
+      utilization = requestedRps / limitRps;
+    }
+    if (recovery?.path.has(id) && reachable && config.capacityPerInstance !== null) {
       // Give demo components headroom for the full 10× request and connection load.
       const demoUtilization = ASSUMPTIONS.nearCapacityUtilization / 2;
       limitRps = Math.max(limitRps, requestedRps / demoUtilization);

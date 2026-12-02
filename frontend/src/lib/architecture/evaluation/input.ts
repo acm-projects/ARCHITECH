@@ -33,6 +33,7 @@ export function usableGraph(graph: unknown): GraphInput {
 
 type SnapshotNode = {
   id: string;
+  position?: GraphNode["position"];
   data: {
     type: GraphNode["data"]["type"];
     label?: string;
@@ -50,6 +51,7 @@ export function snapshotGraph(
   return {
     nodes: nodes.map((node) => ({
       id: node.id,
+      ...(node.position ? { position: { ...node.position } } : {}),
       data: {
         type: node.data.type,
         ...(node.data.label === undefined ? {} : { label: node.data.label }),

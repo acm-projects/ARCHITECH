@@ -26,11 +26,12 @@ type WorkspaceInspectorProps = {
   onClearSelection: () => void;
   onApply: ComponentProps<typeof ArchitectPanel>["onApply"];
   customTechnologies?: readonly CustomTechnology[];
+  project?: ComponentProps<typeof ArchitectPanel>["project"];
   guidance: ReactNode;
   // The design check, shown inside Archie's panel (see ArchitectPanel).
   review?: ReactNode;
   reviewDetail?: boolean;
-  asked?: { key: number; text: string; failureNodeId?: string } | null;
+  asked?: { key: number; text: string; failureNodeId?: string; stressRecovery?: boolean } | null;
   runs: Pick<ReturnType<typeof useRunSession>, "traffic" | "view" | "run" | "runAtRate" | "setRequestRate" | "simulation">;
 };
 
@@ -63,6 +64,9 @@ export function SimulationControl({ projectId, panelHost, expanded, onToggle, ru
   const activeStepId = flowIndex >= 0 ? flowSteps[flowIndex]?.nodeId : undefined;
   const sequenceDone = !runs.simulation || activeStepId === undefined || failedIds.has(activeStepId);
   const editing = !runs.simulation && runs.view.hasResult;
+  const metrics = runs.view.result?.metrics;
+  const recoveryPassed = runs.simulation?.recovery && flowSteps.length > 0 && flowIndex === flowSteps.length &&
+    metrics && metrics.effectiveRps >= metrics.requestedRps;
   // A run that finished while its panel was closed (another panel took its place) waits here,
   // and the button says so until the panel is opened again.
   const [wasRunning, setWasRunning] = useState(running);
@@ -134,7 +138,8 @@ export function SimulationControl({ projectId, panelHost, expanded, onToggle, ru
         id="ax-run-panel"
         icon={<Play size={17} aria-hidden="true" />}
         title="Simulation"
-        status={running ? "Running…" : !editing && runs.view.result ? <PanelHealth status={runs.view.result.health.status} /> : undefined}
+        status={running ? "Running…" : recoveryPassed ? <PanelHealth status="healthy">Passed</PanelHealth>
+          : !editing && runs.view.result ? <PanelHealth status={runs.view.result.health.status} /> : undefined}
         revealKey={running}
         hidden={!expanded}
         onClose={() => {
@@ -162,7 +167,7 @@ export function SimulationControl({ projectId, panelHost, expanded, onToggle, ru
 
 export default function WorkspaceInspector({
   projectId,
-  nodes, controller, onClearSelection, onApply, customTechnologies,
+  nodes, controller, onClearSelection, onApply, customTechnologies, project,
   guidance,
   review, reviewDetail, asked,
 }: Omit<WorkspaceInspectorProps, "runs">) {
@@ -230,6 +235,7 @@ export default function WorkspaceInspector({
           onClose={closeArchie}
           onApply={onApply}
           customTechnologies={customTechnologies}
+          project={project}
           review={review}
           reviewDetail={reviewDetail}
           asked={asked}

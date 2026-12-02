@@ -32,6 +32,7 @@ import {
   sanitizeCustomTechnologies,
   type CustomTechnology,
 } from "../../lib/projects/customTechnologies.ts";
+import { sanitizeAbout, type ProjectAbout } from "../../lib/projects/projectAbout.ts";
 import { COMPONENT_CATALOG } from "../workspace/componentCatalog.ts";
 import type {
   ArchitectureFlowNode,
@@ -79,6 +80,8 @@ export type Project = {
   // Technologies from an imported repository that the app does not model; listed in the
   // sidebar under "From your repo". See lib/projects/customTechnologies.ts.
   customTechnologies?: CustomTechnology[];
+  // The GitHub repository an imported project came from, and its description (for Archie).
+  about?: ProjectAbout;
   createdAt: string;
   updatedAt: string;
   lastOpenedAt: string;
@@ -322,6 +325,7 @@ export function parseProject(raw: unknown): Project | null {
 
   const cleanNodes = sanitizeNodes(nodes);
   const customTechnologies = sanitizeCustomTechnologies(raw.customTechnologies);
+  const about = sanitizeAbout(raw.about);
   return {
     id,
     title,
@@ -331,6 +335,7 @@ export function parseProject(raw: unknown): Project | null {
     ...(typeof raw.learnSkipped === "boolean" ? { learnSkipped: raw.learnSkipped } : {}),
     ...(isProjectSource(source) ? { source } : {}),
     ...(customTechnologies ? { customTechnologies } : {}),
+    ...(about ? { about } : {}),
     createdAt,
     updatedAt,
     lastOpenedAt: isDateString(lastOpenedAt) ? lastOpenedAt : updatedAt,
@@ -657,6 +662,7 @@ export function createProjectStore(options: ProjectStoreOptions) {
       mode: existing.mode,
       ...(existing.learnSkipped !== undefined ? { learnSkipped: existing.learnSkipped } : {}),
       ...(existing.customTechnologies ? { customTechnologies: copy(existing.customTechnologies) } : {}),
+      ...(existing.about ? { about: { ...existing.about } } : {}),
       source: "duplicate",
       createdAt: timestamp,
       updatedAt: timestamp,

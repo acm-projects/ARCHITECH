@@ -6,6 +6,7 @@ import { buildDesign } from "./buildDesign.ts";
 import { composeDesign } from "./composeDesign.ts";
 import { detectStack, detectUnmodeled } from "./detectStack.ts";
 import type { CustomTechnology } from "../projects/customTechnologies.ts";
+import { aboutFromRepository } from "../projects/projectAbout.ts";
 import { GitHubError, readRepoFiles, type GitHubGraphql } from "./repoFiles.ts";
 
 // Importing a GitHub repository as a design: read its stack files (GraphQL), detect the
@@ -50,11 +51,14 @@ const withYaml = (result: Omit<ImportResult, "yaml">): ImportResult => ({
     nodes: result.graph.nodes,
     edges: result.graph.edges,
     ...(result.graph.customTechnologies ? { customTechnologies: result.graph.customTechnologies } : {}),
+    ...(result.graph.about ? { about: result.graph.about } : {}),
   }).yaml,
 });
 
 export async function importRepository(graphql: GitHubGraphql, request: ImportRequest): Promise<ImportResult> {
   const repo = await readRepoFiles(graphql, request.owner, request.repo);
+  // Which repository this is and what it is for, kept with the design for Archie.
+  const about = aboutFromRepository(repo.nameWithOwner, repo.description);
 
   // A compose file says which services run and how they connect: build from that when there
   // is one, and fall back to the libraries the code uses otherwise.
@@ -63,6 +67,7 @@ export async function importRepository(graphql: GitHubGraphql, request: ImportRe
     const design = {
       ...fromCompose.graph,
       ...(fromCompose.customTechnologies.length > 0 ? { customTechnologies: fromCompose.customTechnologies } : {}),
+      ...(about ? { about } : {}),
     };
     const checked = validateGraph(JSON.parse(JSON.stringify(design)));
     if (!checked.ok) throw new GitHubError("failed", `The design built from the repository is invalid: ${checked.error}`);
@@ -98,6 +103,7 @@ export async function importRepository(graphql: GitHubGraphql, request: ImportRe
   const design = {
     ...buildDesign(detected),
     ...(customTechnologies.length > 0 ? { customTechnologies } : {}),
+    ...(about ? { about } : {}),
   };
   const checked = validateGraph(JSON.parse(JSON.stringify(design)));
   if (!checked.ok) throw new GitHubError("failed", `The design built from the repository is invalid: ${checked.error}`);
