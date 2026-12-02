@@ -6385,8 +6385,9 @@ body,
   letter-spacing: -0.015em;
 }
 
-/* The first step shows onboarding step 2's two square cards, so the dialog widens to fit them. */
-.ax-new-project-dialog[data-step="start"] { width: min(704px, calc(100vw - 32px)); }
+/* The first step shows onboarding step 2's two square cards, so the dialog widens to fit them;
+   the repository and review steps keep that width so the dialog doesn't jump between steps. */
+.ax-new-project-dialog:is([data-step="start"], [data-step="git"], [data-step="review"]) { width: min(704px, calc(100vw - 32px)); }
 
 .ax-new-project-choices {
   display: grid;
@@ -6905,9 +6906,8 @@ body,
 .ax-import-research { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--neutral-300); border-radius: var(--radius-control); }
 .ax-import-research > button { justify-self: start; padding: 6px 10px; border: 1px solid var(--neutral-300); border-radius: var(--radius-control); background: var(--neutral-0); }
 
-/* Review step: wide enough that compose lines fit without sideways scrolling. The file reads as
-   one pane, its name and what it describes in the header above the editor. */
-.ax-new-project-dialog[data-step="review"] { width: min(680px, calc(100vw - 32px)); }
+/* Review step: the shared 704px width lets compose lines fit without sideways scrolling. The file
+   reads as one pane, its name and what it describes in the header above the editor. */
 .ax-import-field { display: grid; gap: 6px; }
 .ax-import-file { display: grid; border: 1px solid var(--color-line); border-radius: var(--radius-control); overflow: hidden; }
 .ax-import-file:focus-within { outline: 2px solid var(--color-focus); outline-offset: 2px; }
