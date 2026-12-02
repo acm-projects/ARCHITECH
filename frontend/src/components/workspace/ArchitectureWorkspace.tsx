@@ -344,7 +344,7 @@ function Workspace({ project, breakdown }: { project: WorkspaceProject; breakdow
       const elapsed = Date.now() - startedAt;
       const { index, finished } = flowPlaybackAt(steps, failedIds, elapsed);
       const failed = index >= 0 && failedIds.has(steps[index].nodeId);
-      if (failed && elapsed >= failureRevealMs(index)) setFailureShownAt(startedAt);
+      if (failed && elapsed >= failureRevealMs(index, steps.length)) setFailureShownAt(startedAt);
       if (finished && !running) {
         setFlowIndex(failed ? index : recovery ? steps.length : -1);
         setFinishedSimulation(simulation);
