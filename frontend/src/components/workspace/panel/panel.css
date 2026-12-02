@@ -243,6 +243,8 @@
 .axp .axp-action[data-variant="primary"] { border-color: var(--ax-primary); background: var(--ax-primary); color: #fff; }
 .axp .axp-action[data-variant="primary"]:hover:not(:disabled, [aria-disabled="true"]) { border-color: var(--ax-primary-hover); background: var(--ax-primary-hover); }
 .axp .axp-action:is(:disabled, [aria-disabled="true"]) { opacity: .5; }
+/* A toggle that is on stays pressed in. */
+.axp .axp-action[aria-pressed="true"] { border-color: var(--ax-ink-soft); background: var(--ax-hover-fill); }
 
 /* Choices in a row, like the traffic multiples. */
 .axp-segments { display: flex; flex: none; border: 1px solid var(--ax-line-strong); border-radius: var(--axp-radius); }
@@ -532,10 +534,14 @@
 .axp-dots i:nth-child(3) { animation-delay: 300ms; }
 @keyframes axp-bob { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-3px) rotate(-4deg); } }
 @keyframes axp-dot { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
-/* Archie's fix: a suggested change, signed by him, with Apply as the one action. */
-.axp-fix-head { display: flex; align-items: center; gap: 8px; padding: 0 var(--axp-inset) 2px; }
-.axp-fix-face { display: inline-grid; flex: none; }
-.ax-workspace .axp-fix-face .ax-ai-portrait { width: 22px; height: 22px; }
+/* Archie's fix: its title and cost, one line per change, the numbers it moves, then Apply. */
+.axp-fix-title { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0; padding: 4px var(--axp-inset) 2px; }
+.axp-fix-title strong { min-width: 0; font-weight: 500; }
+.axp-fix-title > span { flex: none; font-variant-numeric: tabular-nums; }
+.axp-fix-changes { margin: 0; padding: 0 var(--axp-inset) 4px; list-style: none; color: var(--ax-ink-soft); font: 400 12px/18px var(--font-sans); }
+.axp-fix-changes li { display: flex; gap: 6px; min-width: 0; }
+.axp-fix-sign { flex: none; width: 10px; color: var(--ax-muted); font-family: var(--font-mono, ui-monospace, monospace); text-align: center; }
+.axp-fix-change { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .axp-thinking-face, .axp-dots i { animation: none; } .axp-dots i { opacity: .6; } }
 
 /* Suggested questions sit beside the composer as clearly clickable actions. */

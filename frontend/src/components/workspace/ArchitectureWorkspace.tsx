@@ -3,6 +3,9 @@
 import { failedFlowNodeIds, failureRevealMs, flowEdgeState, flowPlaybackAt, flowStepAt, simulationClassName, simulationSteps, type SimulationStep } from "../../lib/architecture/evaluation/simulationSteps";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
+import type { Change } from "../../lib/ai/changes";
+import { previewClassName, previewSuggestion } from "../../lib/ai/suggestionPreview";
+import SuggestionPreviewLayer from "./SuggestionPreviewLayer";
 import { GraduationCap, TriangleAlert } from "lucide-react";
 import {
   ReactFlow,
@@ -368,23 +371,34 @@ function Workspace({ project, breakdown }: { project: WorkspaceProject; breakdow
   const visitedNodeIds = useMemo(() => new Set(visitedSteps.map(step => step.nodeId)), [visitedSteps]);
   const failover = simulation?.failover;
   const offlineServerId = failover && visitedNodeIds.has(failover.balancerId) ? failover.offlineServerId : undefined;
+  // A fix from Archie shown on the canvas before it is applied ("Show on canvas"). Worked out
+  // again on every edit, so it always shows what Apply would do to the design as it is now.
+  const [previewChanges, setPreviewChanges] = useState<readonly Change[] | null>(null);
+  const designPreview = useMemo(
+    () => (previewChanges ? previewSuggestion({ nodes, edges }, previewChanges) : null),
+    [previewChanges, nodes, edges],
+  );
   const displayNodes = useMemo(() => {
     return nodes.map(node => {
       const offline = node.id === offlineServerId;
       const state = offline ? "offline"
         : showFlow && visitedNodeIds.has(node.id) ? (shownFailedIds.has(node.id) ? "failed" : "active")
         : undefined;
-      return { ...node, className: simulationClassName(node.className, state) };
+      const previewed = designPreview?.removedNodeIds.has(node.id) ? "removed"
+        : designPreview?.changedNodeIds.has(node.id) ? "changed"
+        : undefined;
+      return { ...node, className: previewClassName(simulationClassName(node.className, state), previewed) };
     });
-  }, [nodes, showFlow, visitedNodeIds, shownFailedIds, offlineServerId]);
+  }, [nodes, showFlow, visitedNodeIds, shownFailedIds, offlineServerId, designPreview]);
   const displayEdges = useMemo(() => {
     return edges.map(edge => {
       const state = showFlow
         ? flowEdgeState(edge, activeStep, shownFailedIds, simulation?.cumulative ? visitedNodeIds : undefined)
         : undefined;
-      return { ...edge, className: simulationClassName(edge.className, state) };
+      const previewed = designPreview?.removedEdgeIds.has(edge.id) ? "removed" : undefined;
+      return { ...edge, className: previewClassName(simulationClassName(edge.className, state), previewed) };
     });
-  }, [edges, showFlow, simulation, activeStep, shownFailedIds, visitedNodeIds]);
+  }, [edges, showFlow, simulation, activeStep, shownFailedIds, visitedNodeIds, designPreview]);
   const canRunDesign = mode === "learn" && learn.exploring;
   const archieEnabled = mode !== "learn" || learn.exploring;
   const showInspector = mode === "challenge" || learn.exploring;
@@ -897,6 +911,7 @@ function Workspace({ project, breakdown }: { project: WorkspaceProject; breakdow
                   elevateEdgesOnSelect
                 >
                   {SHOW_CHECK_MARKS && canRunDesign && <DesignCheckBadges result={live.result} nodes={nodes} check={designCheck} />}
+                  {designPreview && <SuggestionPreviewLayer preview={designPreview} nodes={nodes} />}
                   <ViewportPortal>
                     {snapGuides.map((guide) => (
                       <div key={guide.axis} className="ax-snap-guide" data-axis={guide.axis} aria-hidden="true" style={guide.axis === "x"
@@ -939,6 +954,7 @@ function Workspace({ project, breakdown }: { project: WorkspaceProject; breakdow
                     controller={inspector}
                     onClearSelection={clearCanvasSelection}
                     onApply={replaceGraph}
+                    onPreview={setPreviewChanges}
                     customTechnologies={project.customTechnologies}
                     project={archieProject}
                     asked={archieQuestion}

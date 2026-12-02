@@ -10,7 +10,16 @@ import { ArrowDown, MessageSquarePlus, Send, Square, X } from "lucide-react";
 import type { MetricsSnapshot, SuggestionEvent } from "../../../lib/ai/architectChat";
 import { demoFailureSuggestion } from "../../../lib/ai/demoFailure";
 import { autoAlign } from "../../../lib/architecture/autoLayout";
-import { applyChanges } from "../../../lib/ai/changes";
+import { applyChanges, type Change } from "../../../lib/ai/changes";
+import {
+  availabilityChange,
+  capacityChange,
+  costChange,
+  describeChanges,
+  formatAvailability,
+  latencyChange,
+  scoreChange,
+} from "../../../lib/ai/suggestionPreview";
 import {
   askArchitect,
   fetchUsage,
@@ -107,51 +116,82 @@ export function ArchitectToggle({ open, onToggle }: { open: boolean; onToggle: (
 const money = (value: number) => `$${Math.round(value).toLocaleString("en-US")}`;
 const rate = (value: number | null) => (value === null ? "unlimited" : `${Math.round(value).toLocaleString("en-US")} req/s`);
 
-// Only what the change moves: an unchanged number says nothing about a suggestion.
-function PreviewRow({ label, before, after, format, higherIsBetter }: {
+// One number the fix moves: before → after, then how far, so the direction reads without color.
+// An unchanged number says nothing about a suggestion and is left out.
+function PreviewRow({ label, before, after, format, change, higherIsBetter }: {
   label: string;
   before: number | null;
   after: number | null;
   format: (value: number | null) => string;
+  change: string | null;
   higherIsBetter: boolean;
 }) {
   if (before === after) return null;
   const better =
     before !== null && after !== null ? (higherIsBetter ? after > before : after < before) : after === null && higherIsBetter;
-  return <PanelRow label={label} value={<>{format(before)} → <PanelDelta better={better}>{format(after)}</PanelDelta></>} />;
+  return (
+    <PanelRow
+      label={label}
+      value={<>{format(before)} → {format(after)}{change && <> <PanelDelta better={better}>{change}</PanelDelta></>}</>}
+    />
+  );
 }
 
-function SuggestionCard({ suggestion, status, onApply, streaming }: {
+const SIGN_NAME = { "+": "Add", "−": "Remove", "~": "Change" } as const;
+
+function SuggestionCard({ suggestion, status, onApply, streaming, previewing, onPreview }: {
   suggestion: SuggestionEvent;
   status: string | undefined;
   onApply: () => void;
   // Apply waits until the whole answer has arrived.
   streaming: boolean;
+  // Shown on the canvas. Without onPreview (no workspace canvas) there is no preview.
+  previewing: boolean;
+  onPreview?: () => void;
 }) {
+  const { getNodes } = useReactFlow<ArchitectureFlowNode, Edge>();
+  // Named as the design was when the fix arrived.
+  const [lines] = useState(() => describeChanges(suggestion.changes, getNodes()));
   const { before, after }: { before: MetricsSnapshot; after: MetricsSnapshot } = suggestion.preview;
+  const cost = costChange(before.monthlyCost, after.monthlyCost);
+  const applied = status === "applied";
   return (
     <PanelGroup>
-      <div className="axp-fix-head">
-        <span className="axp-fix-face"><ArchiePortrait /></span>
-        <span className="axp-small">Archie&apos;s fix</span>
-      </div>
-      <p className="axp-message"><strong>{suggestion.title}</strong></p>
-      {suggestion.reason && <PanelText>{suggestion.reason}</PanelText>}
+      <p className="axp-fix-title">
+        <strong title={suggestion.reason || undefined}>{suggestion.title}</strong>
+        {cost && (
+          <span title={`${money(before.monthlyCost)} → ${money(after.monthlyCost)} a month`}>
+            <PanelDelta better={after.monthlyCost < before.monthlyCost}>{cost}</PanelDelta>
+          </span>
+        )}
+      </p>
+      <ul className="axp-fix-changes" aria-label="Changes">
+        {lines.map((line, index) => (
+          <li key={index} title={line.title}>
+            <span className="axp-fix-sign" role="img" aria-label={SIGN_NAME[line.sign]}>{line.sign}</span>
+            <span className="axp-fix-change">{line.text}</span>
+          </li>
+        ))}
+      </ul>
       <div aria-label="What this change does to the design">
-        <PreviewRow label="Score" before={before.score} after={after.score} format={(v) => String(v)} higherIsBetter />
-        <PreviewRow label="Capacity" before={before.capacityRps} after={after.capacityRps} format={rate} higherIsBetter />
-        <PreviewRow label="p95 latency" before={before.p95LatencyMs} after={after.p95LatencyMs} format={(v) => `${v} ms`} higherIsBetter={false} />
-        <PreviewRow label="Monthly cost" before={before.monthlyCost} after={after.monthlyCost} format={(v) => `${money(v ?? 0)}/mo`} higherIsBetter={false} />
-        <PreviewRow label="Availability" before={before.uptimePercent} after={after.uptimePercent} format={(v) => `${v}%`} higherIsBetter />
+        <PreviewRow label="Capacity" before={before.capacityRps} after={after.capacityRps} format={rate} change={capacityChange(before.capacityRps, after.capacityRps)} higherIsBetter />
+        <PreviewRow label="p95 latency" before={before.p95LatencyMs} after={after.p95LatencyMs} format={(v) => `${v} ms`} change={latencyChange(before.p95LatencyMs, after.p95LatencyMs)} higherIsBetter={false} />
+        <PreviewRow label="Availability" before={before.uptimePercent} after={after.uptimePercent} format={(v) => formatAvailability(v ?? 0)} change={availabilityChange(before.uptimePercent, after.uptimePercent)} higherIsBetter />
+        <PreviewRow label="Score" before={before.score} after={after.score} format={(v) => String(v)} change={scoreChange(before.score, after.score)} higherIsBetter />
       </div>
-      {status === "applied" ? (
+      {applied ? (
         <PanelText role="status">Added to your design · undo with Ctrl/Cmd+Z</PanelText>
       ) : (
         <PanelActions>
-          <PanelAction variant="primary" onClick={onApply} disabled={streaming}>Apply change</PanelAction>
+          <PanelAction variant="primary" onClick={onApply} disabled={streaming}>Apply</PanelAction>
+          {onPreview && (
+            <PanelAction onClick={onPreview} disabled={streaming} aria-pressed={previewing}>
+              {previewing ? "Hide on canvas" : "Show on canvas"}
+            </PanelAction>
+          )}
         </PanelActions>
       )}
-      {status && status !== "applied" && <PanelText role="alert" tone="danger">{status}</PanelText>}
+      {status && !applied && <PanelText role="alert" tone="danger">{status}</PanelText>}
     </PanelGroup>
   );
 }
@@ -188,7 +228,11 @@ export default function ArchitectPanel({
   review,
   reviewDetail = false,
   asked = null,
+  onPreview,
 }: {
+  // Shows a fix's changes on the canvas without applying them; null ends the preview.
+  // Left out where there is no workspace canvas to show them on.
+  onPreview?: (changes: readonly Change[] | null) => void;
   // The design's numbers and an applied fix, above the conversation. While a problem is open
   // it takes the whole panel (`reviewDetail`), and the conversation waits underneath.
   review?: ReactNode;
@@ -286,6 +330,18 @@ export default function ArchitectPanel({
     abort.current?.abort();
     setTurns([]);
   };
+
+  // One fix at a time is shown on the canvas. It ends when its card goes (a new conversation),
+  // when it is applied, and when the panel closes.
+  const [previewKey, setPreviewKey] = useState<string | null>(null);
+  const previewed = previewKey === null ? undefined : turns
+    .flatMap((turn) => turn.role === "assistant" ? turn.suggestions.map((suggestion) => ({ key: `${turn.id}:${suggestion.id}`, suggestion, applied: turn.applied[suggestion.id] === "applied" })) : [])
+    .find((entry) => entry.key === previewKey && !entry.applied)?.suggestion;
+  const previewedChanges = previewed?.changes ?? null;
+  useEffect(() => {
+    onPreview?.(previewedChanges);
+  }, [onPreview, previewedChanges]);
+  useEffect(() => () => onPreview?.(null), [onPreview]);
   const latestAnswer = [...turns].reverse().find((turn): turn is AssistantTurn => turn.role === "assistant");
   const unavailable = latestAnswer?.error === NOT_CONFIGURED;
   // Questions left today: read when the panel opens, then from each answer's headers.
@@ -361,6 +417,7 @@ export default function ArchitectPanel({
       return;
     }
     const nodes = suggestion.id === "demo-load-balancer-fix" ? autoAlign(result.nodes, result.edges) : result.nodes;
+    setPreviewKey(null);
     onApply({ nodes, edges: result.edges });
     updateAssistant(turnId, (turn) => ({ ...turn, applied: { ...turn.applied, [suggestion.id]: "applied" } }));
   };
@@ -477,6 +534,11 @@ export default function ArchitectPanel({
                   status={turn.applied[suggestion.id]}
                   streaming={!turn.done}
                   onApply={() => apply(turn.id, suggestion)}
+                  previewing={previewed === suggestion}
+                  onPreview={onPreview && (() => {
+                    const key = `${turn.id}:${suggestion.id}`;
+                    setPreviewKey((current) => (current === key ? null : key));
+                  })}
                 />
               ))}
               {turn.notes.map((note, index) => (
