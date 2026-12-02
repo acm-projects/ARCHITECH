@@ -16,6 +16,21 @@ export type SavedAssistantTurn = {
 };
 export type SavedTurn = SavedUserTurn | SavedAssistantTurn;
 
+// Older demo answers were saved as chat; hide just that generated exchange on restore.
+export function withoutDemoFailures(turns: readonly SavedTurn[]): SavedTurn[] {
+  const filtered: SavedTurn[] = [];
+  for (const turn of turns) {
+    if (turn.role === "assistant" && turn.suggestions.some(item => item.id === "demo-api-fix")) {
+      const previous = filtered[filtered.length - 1];
+      if (previous?.role === "user" && previous.text.startsWith("The simulation stopped at ") && previous.text.endsWith("because it is overloaded. Explain why and how I can fix it.")) filtered.pop();
+      continue;
+    }
+    filtered.push(turn);
+  }
+  return filtered;
+}
+
+
 export type ChatHistoryTurn =
   | { role: "user"; text: string }
   | {

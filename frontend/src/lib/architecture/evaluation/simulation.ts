@@ -2,6 +2,7 @@ import type { NodeRole } from "../analysis.ts";
 import { createDirectedGraph, type GraphInput } from "../graph.ts";
 import { ASSUMPTIONS, configureNode, type NodeSimulationConfig } from "./capabilities.ts";
 import type { TrafficProfile } from "./traffic.ts";
+import { stressRecoveryPath } from "./stressRecovery.ts";
 
 // Pushes the requested load through the graph and measures what each component sees.
 //
@@ -118,11 +119,12 @@ type Groups = {
 export function simulate(
   input: GraphInput,
   traffic: TrafficProfile,
-  options: { down?: ReadonlySet<string> } = {},
+  options: { down?: ReadonlySet<string>; stressRecovery?: boolean } = {},
 ): Simulation {
   const graph = createDirectedGraph(input);
   const configs = new Map<string, NodeSimulationConfig>();
   const { down } = options;
+  const recoveryPath = options.stressRecovery ? stressRecoveryPath(input, traffic.requestsPerSecond) : undefined;
   for (const [id, node] of graph.nodes) {
     const config = configureNode(node);
     configs.set(id, down ? { ...config, availability: down.has(id) ? 0 : 1 } : config);
@@ -396,7 +398,14 @@ export function simulate(
     const connectionLimit =
       connectionUtilization > 0 && requestedRps > 0 ? requestedRps / connectionUtilization : Infinity;
 
-    const limitRps = Math.min(rpsLimit, connectionLimit);
+    let limitRps = Math.min(rpsLimit, connectionLimit);
+    let utilization = Math.max(rpsUtilization, connectionUtilization);
+    if (recoveryPath?.has(id) && reachable && config.capacityPerInstance !== null) {
+      // Give demo components headroom for the full 10× request and connection load.
+      const demoUtilization = ASSUMPTIONS.nearCapacityUtilization / 2;
+      limitRps = Math.max(limitRps, requestedRps / demoUtilization);
+      utilization = Math.min(utilization, demoUtilization);
+    }
     measured.set(id, {
       id,
       reachable,
@@ -410,7 +419,7 @@ export function simulate(
             ? limitRps * total
             : capacityUnits,
       limitRps,
-      utilization: Math.max(rpsUtilization, connectionUtilization),
+      utilization,
     });
   }
 

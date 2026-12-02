@@ -60,7 +60,8 @@ function panelsIn(stack: HTMLElement): { panels: StackPanel[]; elements: Map<str
       open: !element.hasAttribute("data-folded"),
       // A panel without a header (the lesson card) cannot fold, and one that comes and goes
       // with canvas clicks is left alone.
-      foldable: Boolean(element.querySelector(":scope > .axp-head")) && !element.hasAttribute("data-transient"),
+      foldable: Boolean(element.querySelector(":scope > .axp-head")) &&
+        !element.hasAttribute("data-transient") && !element.hasAttribute("data-keep-visible"),
       ...(autoFolded === null ? {} : { autoFoldedAt: Number(autoFolded) }),
       // The height it needs beyond its folded header.
       ...(reopenHeight === null ? {} : { reopenHeight: Number(reopenHeight) - element.getBoundingClientRect().height }),
@@ -118,7 +119,7 @@ export function useStackFit(stackRef: RefObject<HTMLElement | null>) {
     };
     const schedule = () => { if (!frame) frame = requestAnimationFrame(fit); };
     const mutations = new MutationObserver(schedule);
-    mutations.observe(stack, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["hidden", "data-folded", "data-behind"] });
+    mutations.observe(stack, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["hidden", "data-folded", "data-behind", "data-keep-visible"] });
     const sizes = new ResizeObserver(schedule);
     sizes.observe(stack);
     schedule();

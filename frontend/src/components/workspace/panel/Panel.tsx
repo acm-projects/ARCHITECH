@@ -74,6 +74,7 @@ export default function Panel({
   revealKey,
   collapse,
   fill = false,
+  keepVisible = false,
   bare = false,
   transient = false,
   hidden = false,
@@ -100,6 +101,8 @@ export default function Panel({
   collapse?: PanelCollapse;
   // Takes the height left in the column, for content that scrolls inside the panel.
   fill?: boolean;
+  // Keep this panel in the column while other tools open.
+  keepVisible?: boolean;
   // No header: the body names itself and the panel never folds, like the lesson card.
   bare?: boolean;
   // Comes and goes with a click on the canvas, so the canvas does not make room for it.
@@ -137,17 +140,20 @@ export default function Panel({
     panel.closest(".ax-widget-stack")?.dispatchEvent(new CustomEvent(EXCLUSIVE_EVENT, { detail: panel }));
   }, [collapsed, hidden, revealKey, transient]);
   // Another panel opened: step behind it (see EXCLUSIVE_EVENT).
-  const latest = useRef({ collapsed, toggle, transient, hidden });
+  const latest = useRef({ collapsed, toggle, transient, hidden, keepVisible });
   useEffect(() => {
-    latest.current = { collapsed, toggle, transient, hidden };
+    latest.current = { collapsed, toggle, transient, hidden, keepVisible };
   });
+  useEffect(() => {
+    if (keepVisible) root.current?.removeAttribute(BEHIND_ATTRIBUTE);
+  }, [keepVisible]);
   useEffect(() => {
     const column = root.current?.closest(".ax-widget-stack");
     if (!column) return;
     const makeWay = (event: Event) => {
       const opened = (event as CustomEvent<HTMLElement>).detail;
       const self = latest.current;
-      if (opened === root.current || self.hidden || self.transient) return;
+      if (opened === root.current || self.hidden || self.transient || self.keepVisible) return;
       root.current?.setAttribute(BEHIND_ATTRIBUTE, "");
     };
     column.addEventListener(EXCLUSIVE_EVENT, makeWay);
@@ -211,6 +217,7 @@ export default function Panel({
       data-tool={toolKey}
       hidden={hidden}
       data-fill={fill || undefined}
+      data-keep-visible={keepVisible || undefined}
       data-folded={collapsed || undefined}
       data-transient={transient || undefined}
       // Working in a panel keeps it open when the column has to fold others.

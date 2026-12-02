@@ -753,3 +753,18 @@ test("a self-loop and a cycle that never reaches a client are handled", () => {
   const quiet = evaluateArchitecture({ graph: detached as never, traffic: DEFAULT_TRAFFIC });
   assert.equal(quiet.findings.some((f) => f.id.startsWith("request-cycle-")), false, "only paths a request takes");
 });
+
+test("editing clears simulation highlights and keeps the right-side panel visible until Run", () => {
+  const workspace = read("src/components/workspace/ArchitectureWorkspace.tsx");
+  const inspector = read("src/components/workspace/WorkspaceInspector.tsx");
+  const hook = read("src/components/workspace/useRunSession.ts");
+
+  assert.match(workspace, /hasComponentDragData\(event\.dataTransfer\)\) activeRuns\.clearSimulation\(\)/);
+  assert.match(workspace, /onNodeDragStart=\{activeRuns\.clearSimulation\}/);
+  assert.match(workspace, /onConnectStart=\{activeRuns\.clearSimulation\}/);
+  assert.match(workspace, /const showFlow = simulation !== null/);
+  assert.match(workspace, /className="ax-widget-stack" ref=\{widgetStack\}>\s*\{\/\* Simulation always heads the column\. \*\/\}\s*<div ref=\{setSimulationHost\}/);
+  assert.match(inspector, /keepVisible=\{editing\}/);
+  assert.match(hook, /lastSimulation\?\.fingerprint === fingerprint/);
+  assert.doesNotMatch(hook, /useEffect\(\(\) => \{[\s\S]*?\) run\(\);/);
+});

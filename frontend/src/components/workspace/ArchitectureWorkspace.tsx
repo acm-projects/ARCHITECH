@@ -1,7 +1,9 @@
 "use client";
 
+import { failedFlowNodeIds, flowEdgeState, flowIndexWithFailure, flowStepAt, simulationClassName, simulationSteps, type SimulationStep } from "../../lib/architecture/evaluation/simulationSteps";
+
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
-import { GraduationCap } from "lucide-react";
+import { GraduationCap, TriangleAlert } from "lucide-react";
 import {
   ReactFlow,
   ReactFlowProvider,
@@ -51,7 +53,7 @@ import { useWorkspaceInspector } from "./useWorkspaceInspector";
 import WorkspaceInspector, { SimulationControl } from "./WorkspaceInspector";
 import { ArchitectToggle } from "./ai/ArchitectPanel";
 import { ArchiePortrait } from "./ai/ArchiePanel";
-import { ExportButton, RunnableAppButton } from "./ExportButton";
+import { ExportButton, DownloadAppButton, RunnableAppButton } from "./ExportButton";
 import HistoryPanel, { HistoryToggle } from "./history/HistoryPanel";
 import { useChallengeMode } from "./useChallengeMode";
 import { useGraphClipboard } from "./useGraphClipboard";
@@ -315,12 +317,76 @@ function Workspace({ project, breakdown }: { project: WorkspaceProject; breakdow
   // Learn gets the normal Run Design tools after the guided tutorial is finished.
   // Challenge has its own Submit flow instead.
   const activeRuns = mode === "learn" ? learn.runs : challenge.runs;
+  const [flowSteps, setFlowSteps] = useState<SimulationStep[]>([]);
+  const [flowIndex, setFlowIndex] = useState(-1);
+  const failedIds = useMemo(() => failedFlowNodeIds(!activeRuns.view.isStale && !activeRuns.view.isRunning ? activeRuns.state.current?.evaluation.bottlenecks ?? [] : []), [activeRuns.state.current, activeRuns.view.isStale, activeRuns.view.isRunning]);
+  const failedIdsRef = useRef(failedIds);
+  failedIdsRef.current = failedIds;
+  const simulation = activeRuns.simulation;
+  const runStartedAt = simulation?.startedAt;
+  useEffect(() => {
+    if (!simulation) {
+      setFlowSteps([]);
+      setFlowIndex(-1);
+      return;
+    }
+    const steps = simulationSteps(nodes, edges);
+    setFlowSteps(steps);
+    setFlowIndex(flowStepAt(steps.length, 0));
+    const { startedAt, durationMs, recovery } = simulation;
+    const timer = window.setInterval(() => {
+      const elapsed = Date.now() - startedAt;
+      const index = flowIndexWithFailure(steps, failedIdsRef.current, flowStepAt(steps.length, elapsed));
+      if (index >= 0 && failedIdsRef.current.has(steps[index].nodeId)) {
+        setFlowIndex(index);
+        window.clearInterval(timer);
+      } else if (elapsed >= durationMs) {
+        setFlowIndex(recovery ? steps.length : -1);
+        window.clearInterval(timer);
+      } else setFlowIndex(index);
+    }, 100);
+    return () => window.clearInterval(timer);
+    // Capture the graph at the start of each run.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [simulation]);
+  const activeStep = simulation ? flowSteps[flowIndex] : undefined;
+  const visitedSteps = useMemo(
+    () => simulation?.recovery && flowIndex >= 0
+      ? flowSteps.slice(0, flowIndex + 1)
+      : activeStep ? [activeStep] : [],
+    [simulation, flowIndex, flowSteps, activeStep],
+  );
+  const showFlow = simulation !== null;
+  const visitedNodeIds = useMemo(() => new Set(visitedSteps.map(step => step.nodeId)), [visitedSteps]);
+  const displayNodes = useMemo(() => {
+    return nodes.map(node => {
+      const state = showFlow && visitedNodeIds.has(node.id)
+        ? (failedIds.has(node.id) ? "failed" : "active")
+        : undefined;
+      return { ...node, className: simulationClassName(node.className, state) };
+    });
+  }, [nodes, showFlow, visitedNodeIds, failedIds]);
+  const displayEdges = useMemo(() => {
+    return edges.map(edge => {
+      const traversed = simulation?.recovery && visitedNodeIds.has(edge.source) && visitedNodeIds.has(edge.target);
+      const state = showFlow
+        ? flowEdgeState(edge, activeStep, failedIds) ?? (traversed ? "active" : undefined)
+        : undefined;
+      return { ...edge, className: simulationClassName(edge.className, state) };
+    });
+  }, [edges, showFlow, simulation, activeStep, failedIds, visitedNodeIds]);
   const canRunDesign = mode === "learn" && learn.exploring;
   const archieEnabled = mode !== "learn" || learn.exploring;
   const showInspector = mode === "challenge" || learn.exploring;
   // Live metrics wherever Run Design is available, and in Challenge for its live targets:
   // re-evaluated shortly after each edit.
-  const live = useLiveMetrics({ nodes, edges, traffic: activeRuns.traffic, enabled: canRunDesign || mode === "challenge" });
+  const live = useLiveMetrics({
+    nodes,
+    edges,
+    traffic: activeRuns.traffic,
+    enabled: canRunDesign || mode === "challenge",
+    stressRecovery: canRunDesign,
+  });
   const challengeDefinition = challenge.challenge.definition;
   const challengeTargets = useMemo(
     () => mode === "challenge" && live.result?.summary.ready ? liveTargets(challengeDefinition, live.result.evaluation) : null,
@@ -329,9 +395,11 @@ function Workspace({ project, breakdown }: { project: WorkspaceProject; breakdow
   // Take one component down and see what still works, wherever the design tools are open.
   const failure = useFailureTest({ nodes, edges, traffic: activeRuns.traffic, enabled: showInspector });
   // A design check finding handed to Archie as a question.
-  const [archieQuestion, setArchieQuestion] = useState<{ key: number; text: string } | null>(null);
-  const askArchieAbout = useCallback((text: string) => {
-    setArchieQuestion((previous) => ({ key: (previous?.key ?? 0) + 1, text }));
+  const [dismissedFailure, setDismissedFailure] = useState<string | null>(null);
+  const failureNoticeKey = activeStep && failedIds.has(activeStep.nodeId) ? `${runStartedAt}:${activeStep.nodeId}` : null;
+  const [archieQuestion, setArchieQuestion] = useState<{ key: number; text: string; failureNodeId?: string } | null>(null);
+  const askArchieAbout = useCallback((text: string, failureNodeId?: string) => {
+    setArchieQuestion((previous) => ({ key: (previous?.key ?? 0) + 1, text, failureNodeId }));
     inspector.askArchie();
   }, [inspector]);
   // Problems marked on the canvas. A mark hands its problem to Archie as a question.
@@ -670,7 +738,9 @@ function Workspace({ project, breakdown }: { project: WorkspaceProject; breakdow
     <ArchieEnabledContext.Provider value={archieEnabled}>
     <ArchieContext.Provider value={archie}>
       <DesignTrafficContext.Provider value={activeRuns.traffic}>
-      <div className="ax-workspace flex h-screen flex-col overflow-hidden">
+      <div className="ax-workspace flex h-screen flex-col overflow-hidden" onDragStart={(event) => {
+        if (hasComponentDragData(event.dataTransfer)) activeRuns.clearSimulation();
+      }}>
         <ChallengeIntroduction
           key={`${project.id}:${challenge.challenge.id}`}
           enabled={mode === "challenge"}
@@ -701,8 +771,12 @@ function Workspace({ project, breakdown }: { project: WorkspaceProject; breakdow
               submitted={challenge.cardResult !== null}
             />
           ) : canRunDesign && <SimulationControl
+            projectId={savedProjectId}
+            onBeforeOpen={saveNow}
+
             panelHost={simulationHost}
             runs={activeRuns}
+            flowSteps={simulation ? flowSteps : []} flowIndex={flowIndex} failedIds={failedIds}
             onShowResults={inspector.showResults}
             onBeforeRun={nodes.length > 1 ? alignDesign : undefined}
             expanded={inspector.section === "run"}
@@ -724,6 +798,7 @@ function Workspace({ project, breakdown }: { project: WorkspaceProject; breakdow
                 <p className="ax-project-menu-label" aria-hidden="true">Run and export</p>
                 {savedProjectId && <RunnableAppButton projectId={savedProjectId} onDone={closeMenu} onBeforeOpen={saveNow} />}
                 <ExportButton title={title} onDone={closeMenu} />
+                {savedProjectId && <DownloadAppButton projectId={savedProjectId} onDone={closeMenu} />}
               </div>
               {savedProjectId && (
                 <div className="ax-project-menu-group" role="group" aria-label="Project">
@@ -735,6 +810,7 @@ function Workspace({ project, breakdown }: { project: WorkspaceProject; breakdow
                   </button>
                 </div>
               )}
+
             </div>
           )}
         />
@@ -747,9 +823,24 @@ function Workspace({ project, breakdown }: { project: WorkspaceProject; breakdow
                 key: "archie",
                 label: "Ask Archie",
                 icon: <ArchiePortrait />,
+                notification: failureNoticeKey && dismissedFailure !== failureNoticeKey ? (
+                  <div className="ax-archie-failure-notice" role="status">
+                    <button type="button" className="ax-archie-failure-close" aria-label="Dismiss failure notification" onClick={() => setDismissedFailure(failureNoticeKey)}>&times;</button>
+                    <div className="ax-archie-failure-heading"><span className="ax-archie-failure-icon"><TriangleAlert size={16} aria-hidden="true" /></span><strong>Failure detected!!</strong></div>
+                    <span>Let's explore what happened.</span>
+                    <button type="button" className="ax-archie-failure-learn" onClick={() => {
+                      setDismissedFailure(failureNoticeKey);
+                      askArchieAbout(`The simulation stopped at ${activeStep?.label ?? "this component"} because it is overloaded. Explain why and how I can fix it.`, activeStep?.nodeId);
+                    }}>Learn more</button>
+                  </div>
+                ) : undefined,
                 open: inspector.archieOpen,
                 // Open but behind another panel: the button brings Archie forward.
-                onToggle: inspector.archieOpen && !isPanelBehind("archie") ? inspector.closeArchie : inspector.askArchie,
+                onToggle: () => {
+                  setArchieQuestion(null);
+                  if (inspector.archieOpen && !isPanelBehind("archie")) inspector.closeArchie();
+                  else inspector.askArchie();
+                },
               }] : []),
             ]} />
 
@@ -761,12 +852,15 @@ function Workspace({ project, breakdown }: { project: WorkspaceProject; breakdow
               <InspectorContext.Provider value={showInspector ? { ...inspector.nodeActions, activePanel: activeNodePanel } : null}>
                 <ReactFlow
                   proOptions={HIDE_ATTRIBUTION}
-                  nodes={nodes}
-                  edges={edges}
+                  nodes={displayNodes}
+                  edges={displayEdges}
                   nodeTypes={nodeTypes}
                   edgeTypes={edgeTypes}
                   onNodesChange={handleNodesChange}
+                  onNodeDragStart={activeRuns.clearSimulation}
+                  onSelectionDragStart={activeRuns.clearSimulation}
                   onEdgesChange={onEdgesChange}
+                  onConnectStart={activeRuns.clearSimulation}
                   onConnect={handleConnect}
                   onConnectEnd={handleConnectEnd}
                   isValidConnection={isValidConnection}
