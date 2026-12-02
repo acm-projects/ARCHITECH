@@ -14,6 +14,7 @@ import { evaluateDesign } from "../../lib/architecture/evaluation/evaluationServ
 import { fingerprintEvaluationInput } from "../../lib/architecture/evaluation/fingerprint";
 import { buildResultsView } from "../../lib/architecture/evaluation/resultsView";
 import { createRunSession } from "../../lib/architecture/evaluation/runSession";
+import { stressRecoveryPath } from "../../lib/architecture/evaluation/stressRecovery";
 import {
   DEFAULT_TRAFFIC,
   sanitizeTraffic,
@@ -38,6 +39,7 @@ export function useRunSession({
   nodes,
   edges,
   initialTraffic,
+  stressRecovery = false,
 }: {
   scopeKey: string | null;
   enabled: boolean;
@@ -46,12 +48,20 @@ export function useRunSession({
 
   // Learn uses the normal traffic defaults. A Challenge can provide its own load.
   initialTraffic?: Partial<TrafficProfile>;
+  stressRecovery?: boolean;
 }) {
   // One run session keeps track of things like running state, current result,
   // previous result, and errors for this mounted controller.
   // The visualization runs independently of evaluation so results arrive immediately.
-  const [simulation, setSimulation] = useState<{ startedAt: number; durationMs: number } | null>(null);
-  const [session] = useState(() => createRunSession(evaluateDesign));
+  const [lastSimulation, setSimulation] = useState<{
+    startedAt: number;
+    durationMs: number;
+    recovery: boolean;
+    fingerprint: string;
+  } | null>(null);
+  const [session] = useState(() => createRunSession((request, options) =>
+    evaluateDesign(request, { ...options, stressRecovery }),
+  ));
 
   // Rerender whenever the run session changes.
   const state = useSyncExternalStore(
@@ -120,6 +130,12 @@ export function useRunSession({
     ],
   );
 
+  const simulation = lastSimulation?.fingerprint === fingerprint ? lastSimulation : null;
+  const clearSimulation = useCallback(() => setSimulation(null), []);
+
+  // A graph edit retires the visualization even if undo restores the same design.
+  if (lastSimulation && !simulation) setSimulation(null);
+
   // If this hook starts representing another project, throw away the previous
   // project's run state so results can never leak between projects.
   const scope = useRef(scopeKey);
@@ -128,6 +144,7 @@ export function useRunSession({
     if (scope.current !== scopeKey) {
       scope.current = scopeKey;
       session.reset();
+      setSimulation(null);
     }
 
     return undefined;
@@ -172,25 +189,26 @@ export function useRunSession({
     ],
   );
 
-  // Evaluate the architecture exactly as it looks right now using the current traffic.
-  const run = useCallback(() => {
+  const startRun = useCallback((runTraffic: TrafficProfile) => {
     if (!enabled) return;
 
-    setSimulation({ startedAt: Date.now(), durationMs: flowDuration(simulationSteps(nodes, edges).length) });
-    void session.run({
+    const pending = session.run({
       projectId: scopeKey,
       nodes,
       edges,
-      traffic,
+      traffic: runTraffic,
     });
-  }, [
-    enabled,
-    session,
-    scopeKey,
-    nodes,
-    edges,
-    traffic,
-  ]);
+    if (pending) {
+      setSimulation({
+        startedAt: Date.now(),
+        durationMs: flowDuration(simulationSteps(nodes, edges).length),
+        recovery: stressRecovery && stressRecoveryPath({ nodes, edges }, runTraffic.requestsPerSecond).size > 0,
+        fingerprint: fingerprintEvaluationInput({ graph: { nodes, edges }, traffic: runTraffic }),
+      });
+    }
+  }, [enabled, session, scopeKey, nodes, edges, stressRecovery]);
+
+  const run = useCallback(() => startRun(traffic), [startRun, traffic]);
 
   // Stress Test is the same evaluation, just at a different request rate.
   // We keep that new rate as the current traffic so the result and controls stay in sync.
@@ -205,20 +223,11 @@ export function useRunSession({
 
       setTrafficState(next);
 
-      setSimulation({ startedAt: Date.now(), durationMs: flowDuration(simulationSteps(nodes, edges).length) });
-      void session.run({
-        projectId: scopeKey,
-        nodes,
-        edges,
-        traffic: next,
-      });
+      startRun(next);
     },
     [
       enabled,
-      session,
-      scopeKey,
-      nodes,
-      edges,
+      startRun,
       traffic,
     ],
   );
@@ -239,6 +248,7 @@ export function useRunSession({
     view,
     // The visualization may continue after evaluation finishes.
     simulation,
+    clearSimulation,
     state,
     fingerprint,
     labels,

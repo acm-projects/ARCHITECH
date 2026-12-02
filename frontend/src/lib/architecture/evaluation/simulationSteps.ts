@@ -1,4 +1,14 @@
 export type SimulationStep = { nodeId: string; edgeId: string | null; label: string };
+type FlowStatus = "failed" | "active";
+
+// Canvas edits can read back the rendered graph. Replace any previous run's styling.
+export function simulationClassName(className?: string, status?: FlowStatus): string {
+  const classes = (className ?? "").split(/\s+/).filter(
+    (name) => name && name !== "ax-flow-active" && name !== "ax-flow-failed",
+  );
+  if (status) classes.push(`ax-flow-${status}`);
+  return classes.join(" ");
+}
 type FlowNode = { id: string; data: { type: string; label?: string } };
 type FlowEdge = { id?: string; source: string; target: string };
 
@@ -43,7 +53,7 @@ export function flowIndexWithFailure(steps: readonly { nodeId: string }[], faile
   return failure < 0 ? index : Math.min(index, failure);
 }
 
-export function flowEdgeState(edge: { id: string; source: string }, active: { nodeId: string; edgeId: string | null } | undefined, failedIds: ReadonlySet<string>): "failed" | "active" | undefined {
+export function flowEdgeState(edge: { id: string; source: string }, active: { nodeId: string; edgeId: string | null } | undefined, failedIds: ReadonlySet<string>): FlowStatus | undefined {
   if (active && failedIds.has(active.nodeId) && edge.source === active.nodeId) return "failed";
   if (active?.edgeId === edge.id) return "active";
   return undefined;

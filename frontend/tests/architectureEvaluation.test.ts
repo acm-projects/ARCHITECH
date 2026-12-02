@@ -23,8 +23,8 @@ const n = (id: string, type: string, properties?: Record<string, unknown>, label
 const e = (source: string, target: string) => ({ source, target });
 const graphOf = (nodes: N[], edges: { source: string; target: string }[]) => ({ nodes, edges });
 // These scenarios are about API load, so unless a test says otherwise there are no static files.
-const run = (graph: unknown, traffic: Record<string, unknown> = {}) =>
-  evaluateArchitecture({ graph: graph as never, traffic: { staticShare: 0, ...traffic } });
+const run = (graph: unknown, traffic: Record<string, unknown> = {}, stressRecovery = false) =>
+  evaluateArchitecture({ graph: graph as never, traffic: { staticShare: 0, ...traffic } }, { stressRecovery });
 
 const simple = () =>
   graphOf([n("c", "client"), n("s", "server"), n("d", "database")], [e("c", "s"), e("s", "d")]);
@@ -884,4 +884,24 @@ test("a client that fans out to many components still gets a latency", () => {
   const result = run(graphOf(nodes, edges), { requestsPerSecond: 600, networkLatencyMs: 800 });
   assert.ok(result.metrics.p95LatencyMs > 400);
   assert.doesNotThrow(() => result.findings.map((f) => f.title));
+});
+
+test("10x traffic recovery requires the load balancer to feed two distinct API servers", () => {
+  const base = simple();
+  const nodes = [...base.nodes, n("lb", "load-balancer"), n("s2", "server"), n("cache", "cache")];
+  const singleServer = [e("c", "lb"), e("lb", "s"), e("s", "d")];
+  const balanced = [...singleServer, e("lb", "s2"), e("s2", "d"), e("s", "cache"), e("s2", "cache")];
+  const traffic = { requestsPerSecond: 10_000 };
+
+  for (const edges of [base.edges, singleServer, [...singleServer, e("lb", "s")], [...balanced, e("c", "s")]]) {
+    assert.ok(run(graphOf(nodes, edges), traffic, true).metrics.effectiveRps < 10_000);
+  }
+
+  const recovered = run(graphOf(nodes, balanced), traffic, true);
+  assert.equal(recovered.metrics.effectiveRps, 10_000);
+  assert.deepEqual(recovered.bottlenecks, []);
+  assert.equal(node(recovered, "s")?.demandRps, 5_000);
+  assert.equal(node(recovered, "s2")?.demandRps, 5_000);
+  assert.ok(run(graphOf(nodes, balanced), traffic).bottlenecks.length > 0);
+  assert.ok(run(graphOf(nodes, balanced), { requestsPerSecond: 11_000 }, true).bottlenecks.length > 0);
 });

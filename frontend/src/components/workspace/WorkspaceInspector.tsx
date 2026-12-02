@@ -55,15 +55,16 @@ export function SimulationControl({ projectId, panelHost, expanded, onToggle, ru
   const runMenuId = useId();
   const [runMenuOpen, setRunMenuOpen] = useState(false);
   const running = runs.view.isRunning;
+  const editing = !runs.simulation && runs.view.hasResult;
   // A run that finished while its panel was closed (another panel took its place) waits here,
   // and the button says so until the panel is opened again.
   const [wasRunning, setWasRunning] = useState(running);
   const [unseen, setUnseen] = useState(false);
   if (running !== wasRunning) {
     setWasRunning(running);
-    if (!running && !expanded && runs.view.result) setUnseen(true);
+    if (!running && !expanded && runs.view.result && runs.simulation) setUnseen(true);
   }
-  if (unseen && (expanded || running)) setUnseen(false);
+  if (unseen && (expanded || running || editing)) setUnseen(false);
   // Simulation heads the column, which may be scrolled down to a panel further along it.
   useEffect(() => {
     if (expanded) panelHost?.closest(".ax-widget-stack")?.scrollTo({ top: 0 });
@@ -104,10 +105,11 @@ export function SimulationControl({ projectId, panelHost, expanded, onToggle, ru
     {panelHost && createPortal(
       <Panel
         fill
+        keepVisible={editing}
         id="ax-run-panel"
         icon={<Play size={17} aria-hidden="true" />}
         title="Simulation"
-        status={running ? "Running…" : runs.view.result ? <PanelHealth status={runs.view.result.health.status} /> : undefined}
+        status={running ? "Running…" : !editing && runs.view.result ? <PanelHealth status={runs.view.result.health.status} /> : undefined}
         revealKey={running}
         hidden={!expanded}
         onClose={() => {
@@ -116,9 +118,12 @@ export function SimulationControl({ projectId, panelHost, expanded, onToggle, ru
         }}
       >
         <RunPanel view={runs.view} traffic={runs.traffic}
-          // A new traffic level runs the design again at it, like pressing Run.
           onRateChange={(rate) => {
             if (running) return;
+            if (editing) {
+              runs.setRequestRate(rate);
+              return;
+            }
             onBeforeRun?.();
             onShowResults(() => runs.runAtRate(rate));
           }}

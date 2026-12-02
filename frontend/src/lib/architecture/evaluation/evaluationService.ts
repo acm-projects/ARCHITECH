@@ -31,6 +31,7 @@ export type EvaluateDesign = (
   request: EvaluateDesignRequest,
   options?: {
     signal?: AbortSignal;
+    stressRecovery?: boolean;
   },
 ) => Promise<ArchitectureEvaluation>;
 
@@ -58,7 +59,7 @@ export const evaluateDesign: EvaluateDesign = async (
   return evaluateArchitecture({
     graph: request.graph,
     traffic: request.traffic,
-  });
+  }, options);
 };
 // ---- Simulated run time ----
 // Run reads as a simulation, not an instant recalculation: each run takes a few seconds before

@@ -1632,6 +1632,7 @@
 }
 
 .ax-workspace .react-flow__node.ax-flow-active .ax-node { background: color-mix(in srgb, #169b55 10%, var(--ax-surface)); border-color: #169b55; outline: 2px solid #169b55; outline-offset: 2px; }
+.ax-workspace .react-flow__node.ax-flow-active .ax-node-icon { --ax-family: #169b55; }
 .ax-workspace .react-flow__edge.ax-flow-active .react-flow__edge-path { stroke: #169b55; stroke-width: 3px; }
 .ax-workspace .react-flow__edge.ax-flow-active .ax-edge-arrow { fill: #169b55; stroke: #169b55; }
 .ax-simulation-steps { padding: 12px; border-bottom: 1px solid var(--ax-border, #ddd); }

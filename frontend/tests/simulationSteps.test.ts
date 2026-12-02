@@ -1,6 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { simulationSteps } from '../src/lib/architecture/evaluation/simulationSteps.ts';
+import { simulationClassName, simulationSteps } from '../src/lib/architecture/evaluation/simulationSteps.ts';
+
+test('the current run replaces flow colors carried over from canvas edits', () => {
+  assert.equal(simulationClassName('custom ax-flow-failed', 'active'), 'custom ax-flow-active');
+  assert.equal(simulationClassName('ax-flow-active custom ax-flow-failed'), 'custom');
+  assert.equal(simulationClassName('ax-flow-active', 'failed'), 'ax-flow-failed');
+});
 
 test('simulation follows reachable directed connections without repeating cycles or disconnected components', () => {
   const nodes = [{id:'client', data:{type:'client', label:'Client'}}, {id:'api', data:{type:'server', label:'API Server'}}, {id:'db', data:{type:'database', label:'Database'}}, {id:'other', data:{type:'cache', label:'Cache'}}];
