@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import type { SimulationStep } from "../../lib/architecture/evaluation/simulationSteps";
+import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { BoxSelect, LoaderCircle, Play } from "lucide-react";
+import { BoxSelect, ChevronDown, LoaderCircle, Play } from "lucide-react";
 
 import type { CustomTechnology } from "../../lib/projects/customTechnologies";
 import ArchitectPanel from "./ai/ArchitectPanel";
@@ -10,6 +11,7 @@ import { COMPONENT_CATALOG, FAMILY_COLORS } from "./componentCatalog";
 import { usePanelCollapse } from "./PanelCollapse";
 import Panel, { PanelGroup, PanelHealth, PanelRow } from "./panel/Panel";
 import RunPanel from "./RunPanel";
+import { RunnableAppButton } from "./ExportButton";
 import HistoryPanel from "./history/HistoryPanel";
 import type { WorkspaceInspectorController } from "./useWorkspaceInspector";
 import type { ArchitectureFlowNode } from "./nodes/ArchitectureNode";
@@ -28,11 +30,16 @@ type WorkspaceInspectorProps = {
   // The design check, shown inside Archie's panel (see ArchitectPanel).
   review?: ReactNode;
   reviewDetail?: boolean;
-  asked?: { key: number; text: string } | null;
+  asked?: { key: number; text: string; failureNodeId?: string } | null;
   runs: Pick<ReturnType<typeof useRunSession>, "traffic" | "view" | "run" | "runAtRate" | "setRequestRate" | "simulation">;
 };
 
-export function SimulationControl({ panelHost, expanded, onToggle, runs, onShowResults, onBeforeRun, live }: {
+export function SimulationControl({ projectId, panelHost, expanded, onToggle, runs, onShowResults, onBeforeRun, onBeforeOpen, live, flowSteps, flowIndex, failedIds }: {
+  projectId: string | null;
+  onBeforeOpen?: () => void;
+  failedIds: ReadonlySet<string>;
+  flowSteps: readonly SimulationStep[];
+  flowIndex: number;
   // The Run button stays in the header; its panel joins the right panels.
   panelHost: HTMLElement | null;
   expanded: boolean;
@@ -45,50 +52,64 @@ export function SimulationControl({ panelHost, expanded, onToggle, runs, onShowR
   live?: ReactNode;
 }) {
   const anchor = useRef<HTMLDivElement>(null);
+  const runMenuId = useId();
+  const [runMenuOpen, setRunMenuOpen] = useState(false);
   const running = runs.view.isRunning;
+  const editing = !runs.simulation && runs.view.hasResult;
   // A run that finished while its panel was closed (another panel took its place) waits here,
   // and the button says so until the panel is opened again.
   const [wasRunning, setWasRunning] = useState(running);
   const [unseen, setUnseen] = useState(false);
   if (running !== wasRunning) {
     setWasRunning(running);
-    if (!running && !expanded && runs.view.result) setUnseen(true);
+    if (!running && !expanded && runs.view.result && runs.simulation) setUnseen(true);
   }
-  if (unseen && (expanded || running)) setUnseen(false);
+  if (unseen && (expanded || running || editing)) setUnseen(false);
   // Simulation heads the column, which may be scrolled down to a panel further along it.
   useEffect(() => {
     if (expanded) panelHost?.closest(".ax-widget-stack")?.scrollTo({ top: 0 });
   }, [expanded, running, panelHost]);
   return <div className="ax-simulation-anchor" ref={anchor} onKeyDown={(event) => {
-    if (event.key === "Escape" && expanded) {
+    if (event.key === "Escape" && expanded && !runMenuOpen) {
       event.stopPropagation();
       onToggle();
       anchor.current?.querySelector<HTMLButtonElement>("button")?.focus();
     }
   }}>
     <button type="button" className="ax-run-button" aria-label={unseen ? "Show the new run results" : running ? "Show the simulation in progress" : "Run simulation"}
-      aria-controls="ax-run-panel" aria-expanded={expanded} aria-busy={runs.view.isRunning}
-      data-results={unseen || undefined}
+      aria-controls="ax-run-panel" aria-expanded={expanded} aria-busy={running}
       onClick={() => {
-        // Results that finished out of sight are shown, not run again; a run in progress
-        // only opens or closes its panel. Otherwise Run opens the panel and starts a run.
-        if (unseen || running) {
-          onToggle();
-          return;
-        }
+        if (unseen || running) { onToggle(); return; }
         onBeforeRun?.();
         onShowResults(runs.run);
       }}>
-      {runs.view.isRunning ? <LoaderCircle size={15} aria-hidden="true" /> : <Play size={15} aria-hidden="true" />}
+      {running ? <LoaderCircle size={15} aria-hidden="true" /> : <Play size={15} aria-hidden="true" />}
       {unseen ? "Results ready" : "Run"}
-      {unseen && <span className="ax-run-ready" aria-hidden="true" />}
     </button>
+    {projectId && <button type="button" className="ax-run-options" aria-label="Run options"
+      popoverTarget={runMenuId} aria-haspopup="dialog" aria-expanded={runMenuOpen}>
+      <ChevronDown size={14} aria-hidden="true" />
+    </button>}
+    <div id={runMenuId} popover="auto" role="dialog" aria-label="Run options"
+      className="ax-project-menu ax-run-menu"
+      onToggle={(event) => setRunMenuOpen(event.currentTarget.matches(":popover-open"))}>
+      <button type="button" className="ax-project-menu-item" aria-label="Run simulation"
+        aria-controls="ax-run-panel" aria-expanded={expanded}
+        popoverTarget={runMenuId} popoverTargetAction="hide"
+        disabled={runs.view.isRunning} onClick={() => { onBeforeRun?.(); onShowResults(runs.run); }}>
+        <Play size={15} aria-hidden="true" />
+        Run
+      </button>
+      {projectId && <RunnableAppButton projectId={projectId} onBeforeOpen={onBeforeOpen} onDone={() => document.getElementById(runMenuId)?.hidePopover()} />}
+    </div>
     {panelHost && createPortal(
       <Panel
+        fill
+        keepVisible={editing}
         id="ax-run-panel"
         icon={<Play size={17} aria-hidden="true" />}
         title="Simulation"
-        status={running ? "Running…" : runs.view.result ? <PanelHealth status={runs.view.result.health.status} /> : undefined}
+        status={running ? "Running…" : !editing && runs.view.result ? <PanelHealth status={runs.view.result.health.status} /> : undefined}
         revealKey={running}
         hidden={!expanded}
         onClose={() => {
@@ -97,14 +118,17 @@ export function SimulationControl({ panelHost, expanded, onToggle, runs, onShowR
         }}
       >
         <RunPanel view={runs.view} traffic={runs.traffic}
-          // A new traffic level runs the design again at it, like pressing Run.
           onRateChange={(rate) => {
             if (running) return;
+            if (editing) {
+              runs.setRequestRate(rate);
+              return;
+            }
             onBeforeRun?.();
             onShowResults(() => runs.runAtRate(rate));
           }}
           onRun={() => onShowResults(runs.run)}
-          live={live} simulation={runs.simulation} />
+          live={live} simulation={runs.simulation} flowSteps={flowSteps} flowIndex={flowIndex} failedIds={failedIds} />
       </Panel>,
       panelHost,
     )}
@@ -117,7 +141,7 @@ export default function WorkspaceInspector({
   guidance,
   review, reviewDetail, asked,
 }: Omit<WorkspaceInspectorProps, "runs">) {
-  const { archieOpen, archieRequest, configureRequest, historyOpen, configuring, inspectComponent, closeConfiguration, askArchie, closeArchie, closeHistory } = controller;
+  const { archieOpen, archieRequest, configureRequest, historyOpen, configuring, inspectComponent, closeConfiguration, closeArchie, closeHistory } = controller;
   const selectionCollapse = usePanelCollapse();
   const selected = nodes.filter((node) => node.selected);
   const component = selected.length === 1 ? selected[0] : null;
@@ -143,7 +167,7 @@ export default function WorkspaceInspector({
           closeLabel="Clear component selection"
           onClose={onClearSelection}
         >
-          <ComponentInspector node={component} onAskArchie={askArchie} />
+          <ComponentInspector node={component} />
         </Panel>
       )}
       {selected.length > 1 && (

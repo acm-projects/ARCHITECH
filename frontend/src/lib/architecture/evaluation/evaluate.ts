@@ -37,11 +37,14 @@ const round = (value: number, digits = 0) => {
 //
 // The input and result are serializable on purpose, so this call can later be answered
 // by a server instead without changing what consumes it.
-export function evaluateArchitecture(input: EvaluationInput): ArchitectureEvaluation {
+export function evaluateArchitecture(
+  input: EvaluationInput,
+  options?: { stressRecovery?: boolean },
+): ArchitectureEvaluation {
   const { traffic, adjusted } = sanitizeTraffic(input?.traffic);
   const graph = usableGraph(input?.graph);
 
-  const sim = simulate(graph, traffic);
+  const sim = simulate(graph, traffic, options);
   const findings = buildFindings(graph, traffic, sim);
   const recommendations = buildRecommendations(findings);
   const health = assessHealth(sim, findings);

@@ -74,7 +74,6 @@ export function RunnableAppButton({ projectId, onDone, onBeforeOpen }: {
     });
   };
   return (
-    <>
       <a
         className="ax-project-menu-item"
         href={runUrl}
@@ -93,16 +92,22 @@ export function RunnableAppButton({ projectId, onDone, onBeforeOpen }: {
         <span>Run as app<small>Saves, then runs the design in a new tab</small></span>
         <ExternalLink size={13} aria-hidden="true" className="ax-project-menu-trail" />
       </a>
+  );
+}
+
+export function DownloadAppButton({ projectId, onDone }: { projectId: string; onDone?: () => void }) {
+  const id = encodeURIComponent(projectId);
+  return (
       <a
         className="ax-project-menu-item"
         href={`/api/projects/${id}/export/runnable-app`}
         download
         onClick={() => onDone?.()}
+
         title="Download this design as an app that runs every part in its own container (docker compose)"
       >
         <Download size={15} aria-hidden="true" />
         <span>Download app<small>.zip · runs with docker compose up</small></span>
       </a>
-    </>
   );
 }

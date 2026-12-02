@@ -11,17 +11,17 @@ test("the run page leads back to the design inside ARCHITECH, and stays standalo
   assert.match(page, /<a class="brand" id="brand" href="\/dashboard" hidden>/);
 });
 
-test("requests are a list to pick from, with each step's timing", () => {
-  assert.match(page, /<ol class="requests" id="history"/);
-  assert.doesNotMatch(page, /<select id="history"/);
-  assert.match(page, /function pick\(index\)/);
-  assert.match(page, /Step \$\{index \+ 1\} of \$\{steps\.length\}/);
+test("request playback keeps a history and reports each step", () => {
+  assert.match(page, /<select id="history"/);
+  assert.match(page, /function renderHistory\(\)/);
+  assert.match(page, /Step \${index \+ 1} of \${total}/);
+  assert.match(page, /durationMs/);
 });
 
 test("items are edited in place, and errors show beside the list instead of in dialogs", () => {
-  assert.match(page, /form\[data-edit\]/);
+  assert.match(page, /form\[data-edit-id\]/);
   assert.doesNotMatch(page, /prompt\(/);
   assert.doesNotMatch(page, /alert\(/);
-  // Deleting still asks first: it cannot be undone.
+  assert.match(page, /\$\("items-error"\)\.textContent = error\.message/);
   assert.match(page, /confirm\(`Delete/);
 });
